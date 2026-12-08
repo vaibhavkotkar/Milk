@@ -146,7 +146,7 @@ export default function RecordEntryPage({
           </p>
         </div>
 
-        <button type="button" className="btn btn-secondary" onClick={onGoToAnalytics}>
+        <button type="button" className="btn btn-secondary desktop-only-cta" onClick={onGoToAnalytics}>
           <span>View Monthly Chart &amp; Table</span>
           <ArrowRight size={16} />
         </button>

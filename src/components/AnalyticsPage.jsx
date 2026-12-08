@@ -297,7 +297,7 @@ export default function AnalyticsPage({
             <Download size={16} />
             <span>Export CSV</span>
           </button>
-          <button type="button" className="btn btn-primary" onClick={onGoToEntry}>
+          <button type="button" className="btn btn-primary desktop-only-cta" onClick={onGoToEntry}>
             <PlusCircle size={16} />
             <span>Add New Record</span>
           </button>
@@ -333,7 +333,7 @@ export default function AnalyticsPage({
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-end' }}>
+        <div className="filter-chips-col">
           <div className="quick-chips">
             {[
               { id: 'all', label: 'All Time' },
@@ -438,7 +438,7 @@ export default function AnalyticsPage({
             No records match the selected date range to plot on the monthly chart.
           </div>
         ) : (
-          <div style={{ width: '100%', height: 310 }}>
+          <div className="chart-container">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={monthlyChartData}
@@ -486,7 +486,7 @@ export default function AnalyticsPage({
           </div>
         </div>
 
-        <div className="table-wrap">
+        <div className="table-wrap desktop-table-view">
           <table className="data-table">
             <thead>
               <tr>
@@ -611,6 +611,105 @@ export default function AnalyticsPage({
               </tr>
             </tfoot>
           </table>
+        </div>
+
+        {/* Mobile Card View + TOTAL Summary */}
+        <div className="mobile-records-view">
+          <div className="mobile-sort-bar">
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+              Sort:
+            </span>
+            <div className="quick-chips">
+              {[
+                { id: 'date', label: 'Date' },
+                { id: 'shift', label: 'Shift' },
+                { id: 'litre', label: 'Litre' },
+                { id: 'fat', label: 'Fat %' },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`chip-btn ${sortField === s.id ? 'active' : ''}`}
+                  onClick={() => toggleSort(s.id)}
+                >
+                  {s.label} {sortField === s.id ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {sortedRecords.length === 0 ? (
+            <div className="empty-state">
+              No milk delivery records found for the selected filter.
+            </div>
+          ) : (
+            <div className="mobile-record-list">
+              {sortedRecords.map((row) => {
+                const formatted = formatTableDate(row.date);
+                return (
+                  <div key={row.id} className="mobile-record-card">
+                    <div className="mobile-record-top">
+                      <div>
+                        <div className="recent-date">{formatted.date}</div>
+                        <div className="recent-day">{formatted.weekday}</div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        {row.shift === 'Morning' ? (
+                          <span className="badge badge-amber" style={{ gap: '0.25rem' }}>
+                            <Sun size={12} />
+                            <span>Morning</span>
+                          </span>
+                        ) : row.shift === 'Evening' ? (
+                          <span className="badge badge-indigo" style={{ gap: '0.25rem' }}>
+                            <Moon size={12} />
+                            <span>Evening</span>
+                          </span>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="btn-danger-ghost"
+                          title="Delete record"
+                          disabled={deletingId === row.id}
+                          onClick={() => handleDelete(row.id)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mobile-record-metrics">
+                      <span className="badge badge-blue tabular-nums" style={{ fontSize: '0.86rem', padding: '0.3rem 0.65rem' }}>
+                        {Number(row.litre).toFixed(2)} L
+                      </span>
+                      <span className="badge badge-emerald tabular-nums" style={{ fontSize: '0.86rem', padding: '0.3rem 0.65rem' }}>
+                        {Number(row.fat).toFixed(2)}% Fat
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* TOTAL Summary directly below Mobile List */}
+          <div className="mobile-total-card">
+            <div>
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, opacity: 0.85, textTransform: 'uppercase' }}>
+                TOTAL ({totals.count} {totals.count === 1 ? 'record' : 'records'})
+              </div>
+              <div className="tabular-nums" style={{ fontSize: '1.2rem', fontWeight: 800, marginTop: '0.15rem' }}>
+                {totals.totalLitres.toFixed(2)} L
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 600, opacity: 0.85 }}>
+                Weighted Avg Fat
+              </div>
+              <div className="tabular-nums" style={{ fontSize: '1.1rem', fontWeight: 800, marginTop: '0.15rem' }}>
+                {totals.avgFat.toFixed(2)}%
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </div>

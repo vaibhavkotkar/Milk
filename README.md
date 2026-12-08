@@ -48,7 +48,12 @@ This repository includes `.github/workflows/deploy.yml` to deploy automatically 
    - Go to **Settings → Pages** in your GitHub repo.
    - Under **Build and deployment → Source**, choose **GitHub Actions**.
 
-4. **Push to `main`**
+4. **Push to `main` (or enable Auto-Push on file changes)**
+   - Run the built-in watcher to automatically commit & push whenever any file changes:
+     ```powershell
+     npm.cmd run auto-push
+     ```
+     Or double-click `scripts/start-auto-push.bat` to sync existing changes immediately and keep watching.
    - Every push to `main` triggers the workflow and publishes your live dashboard at:
      `https://vaibhavkotkar.github.io/Milk/`
    - Open that URL on any family phone and tap **Add to Home Screen**.
