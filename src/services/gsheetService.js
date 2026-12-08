@@ -1,5 +1,6 @@
 const STORAGE_KEY_RECORDS = 'dairyflow_milk_records_v1';
 const STORAGE_KEY_URL = 'dairyflow_gsheet_webapp_url_v1';
+const STORAGE_KEY_SHIFT_CACHE = 'dairyflow_shift_cache_v1';
 
 const DEFAULT_ENV_URL = import.meta.env.VITE_GSHEET_WEBAPP_URL || '';
 export const DEFAULT_SPREADSHEET_URL =
@@ -50,6 +51,23 @@ export function clearLocalRecords() {
   localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify([]));
 }
 
+function getShiftCache() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_SHIFT_CACHE);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function cacheRecordShift(id, shift) {
+  if (!id || !shift) return;
+  const cache = getShiftCache();
+  cache[id] = shift;
+  localStorage.setItem(STORAGE_KEY_SHIFT_CACHE, JSON.stringify(cache));
+}
+
 function normalizeShift(shift) {
   const s = String(shift || '').trim().toLowerCase();
   if (s === 'morning') return 'Morning';
@@ -57,11 +75,24 @@ function normalizeShift(shift) {
   return '';
 }
 
-function normalizeRecord(r) {
+function inferShiftFromCreatedAt(createdAt) {
+  if (!createdAt) return '';
+  const dt = new Date(createdAt);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.getHours() < 14 ? 'Morning' : 'Evening';
+}
+
+function normalizeRecord(r, shiftCache = getShiftCache()) {
+  const id = String(r.id || crypto.randomUUID());
+  const resolvedShift =
+    normalizeShift(r.shift) ||
+    normalizeShift(shiftCache[id]) ||
+    inferShiftFromCreatedAt(r.createdAt);
+
   return {
-    id: String(r.id || crypto.randomUUID()),
+    id,
     date: String(r.date || '').slice(0, 10),
-    shift: normalizeShift(r.shift),
+    shift: resolvedShift,
     litre: Number(parseFloat(r.litre).toFixed(2)),
     fat: Number(parseFloat(r.fat).toFixed(2)),
     createdAt: r.createdAt || new Date().toISOString(),
@@ -69,11 +100,12 @@ function normalizeRecord(r) {
 }
 
 export async function fetchMilkRecords() {
+  const shiftCache = getShiftCache();
   const url = getSheetWebAppUrl();
   if (!url) {
     return {
       source: 'local',
-      records: getLocalRecords().map(normalizeRecord),
+      records: getLocalRecords().map((r) => normalizeRecord(r, shiftCache)),
     };
   }
 
@@ -86,19 +118,22 @@ export async function fetchMilkRecords() {
     throw new Error(data.error || 'Failed to read records from Google Sheet');
   }
 
-  const records = (data.records || []).map(normalizeRecord);
+  const records = (data.records || []).map((r) => normalizeRecord(r, shiftCache));
   return { source: 'gsheet', records };
 }
 
 export async function addMilkRecord({ date, shift, litre, fat }) {
+  const selectedShift = normalizeShift(shift) || 'Morning';
   const newRecord = normalizeRecord({
     id: crypto.randomUUID ? crypto.randomUUID() : `rec-${Date.now()}`,
     date,
-    shift: shift || 'Morning',
+    shift: selectedShift,
     litre,
     fat,
     createdAt: new Date().toISOString(),
   });
+
+  cacheRecordShift(newRecord.id, selectedShift);
 
   const url = getSheetWebAppUrl();
   if (!url) {
@@ -123,52 +158,17 @@ export async function addMilkRecord({ date, shift, litre, fat }) {
     throw new Error(data.error || 'Google Sheet rejected the record');
   }
 
+  const savedRecord = normalizeRecord({
+    ...newRecord,
+    ...(data.record || {}),
+    shift: (data.record && data.record.shift) || selectedShift,
+  });
+  cacheRecordShift(savedRecord.id, savedRecord.shift);
+
   return {
     source: 'gsheet',
-    record: normalizeRecord({
-      ...newRecord,
-      ...(data.record || {}),
-      shift: (data.record && data.record.shift) || newRecord.shift,
-    }),
+    record: savedRecord,
   };
-}
-
-export async function updateMilkRecordShift(id, shift) {
-  const cleanShift = normalizeShift(shift);
-  if (!cleanShift) {
-    throw new Error('Shift must be Morning or Evening.');
-  }
-
-  const url = getSheetWebAppUrl();
-  if (!url) {
-    const current = getLocalRecords();
-    const updated = current.map((r) =>
-      r.id === id ? { ...r, shift: cleanShift } : r
-    );
-    saveLocalRecords(updated);
-    return { source: 'local', id, shift: cleanShift };
-  }
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: 'update', id, shift: cleanShift }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Google Sheet update failed (${res.status})`);
-  }
-  const data = await res.json();
-  if (!data.ok) {
-    if (String(data.error || '').toLowerCase().includes('action')) {
-      throw new Error(
-        'Please update Code.gs in your Google Sheet (Extensions → Apps Script) and redeploy a New version to save Delivery Shift updates.'
-      );
-    }
-    throw new Error(data.error || 'Failed to update Delivery Shift in Google Sheet');
-  }
-
-  return { source: 'gsheet', id, shift: cleanShift };
 }
 
 export async function deleteMilkRecord(id) {
