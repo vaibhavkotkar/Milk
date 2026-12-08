@@ -7,7 +7,7 @@
  *    https://docs.google.com/spreadsheets/d/1pvLVjSaDPPhUHw5Fu0oTk8JC9DUOE8-KwZgYwoaK4tY/edit?gid=0#gid=0
  * 2. Go to Extensions -> Apps Script.
  * 3. Delete any existing code in Code.gs and paste this entire script.
- * 4. Click Deploy -> New deployment.
+ * 4. Click Deploy -> New deployment (or Deploy -> Manage deployments -> Edit -> New version).
  * 5. Select type: "Web app".
  * 6. Execute as: "Me".
  * 7. Who has access: "Anyone".
@@ -27,8 +27,10 @@ function getOrCreateSheet() {
     sheet = ss.insertSheet(SHEET_NAME);
   }
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(['id', 'date', 'litre', 'fat', 'createdAt']);
-    sheet.getRange(1, 1, 1, 5).setFontWeight('bold');
+    sheet.appendRow(['id', 'date', 'litre', 'fat', 'createdAt', 'shift']);
+    sheet.getRange(1, 1, 1, 6).setFontWeight('bold');
+  } else if (!sheet.getRange(1, 6).getValue()) {
+    sheet.getRange(1, 6).setValue('shift').setFontWeight('bold');
   }
   return sheet;
 }
@@ -59,6 +61,7 @@ function doGet() {
         litre: Number(row[2]) || 0,
         fat: Number(row[3]) || 0,
         createdAt: row[4] ? String(row[4]) : '',
+        shift: row[5] ? String(row[5]).trim() : '',
       });
     }
 
@@ -85,19 +88,20 @@ function doPost(e) {
       const litre = parseFloat(record.litre);
       const fat = parseFloat(record.fat);
       const createdAt = record.createdAt || new Date().toISOString();
+      const shift = String(record.shift || 'Morning').trim();
 
       if (!date || isNaN(litre) || isNaN(fat)) {
         throw new Error('Invalid record: date, litre, and fat are required.');
       }
 
-      sheet.appendRow([id, date, litre, fat, createdAt]);
+      sheet.appendRow([id, date, litre, fat, createdAt, shift]);
       const lastRow = sheet.getLastRow();
       sheet.getRange(lastRow, 2).setNumberFormat('@').setValue(date);
 
       return ContentService.createTextOutput(
         JSON.stringify({
           ok: true,
-          record: { id, date, litre, fat, createdAt },
+          record: { id, date, litre, fat, createdAt, shift },
         })
       ).setMimeType(ContentService.MimeType.JSON);
     }
@@ -111,11 +115,12 @@ function doPost(e) {
         const litre = parseFloat(item.litre);
         const fat = parseFloat(item.fat);
         const createdAt = item.createdAt || new Date().toISOString();
+        const shift = String(item.shift || '').trim();
         if (date && !isNaN(litre) && !isNaN(fat)) {
-          sheet.appendRow([id, date, litre, fat, createdAt]);
+          sheet.appendRow([id, date, litre, fat, createdAt, shift]);
           const lastRow = sheet.getLastRow();
           sheet.getRange(lastRow, 2).setNumberFormat('@').setValue(date);
-          added.push({ id, date, litre, fat, createdAt });
+          added.push({ id, date, litre, fat, createdAt, shift });
         }
       });
       return ContentService.createTextOutput(

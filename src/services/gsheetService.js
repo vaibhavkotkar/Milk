@@ -17,17 +17,17 @@ function generateDemoRecords() {
   const now = new Date();
   const samples = [];
   const samplePattern = [
-    { offsetDays: 45, litre: 14.5, fat: 4.4 },
-    { offsetDays: 42, litre: 15.2, fat: 4.6 },
-    { offsetDays: 38, litre: 16.0, fat: 4.5 },
-    { offsetDays: 34, litre: 14.8, fat: 4.7 },
-    { offsetDays: 28, litre: 17.25, fat: 4.8 },
-    { offsetDays: 22, litre: 16.5, fat: 4.5 },
-    { offsetDays: 16, litre: 18.0, fat: 4.6 },
-    { offsetDays: 10, litre: 15.75, fat: 4.4 },
-    { offsetDays: 4, litre: 17.5, fat: 4.7 },
-    { offsetDays: 2, litre: 16.25, fat: 4.6 },
-    { offsetDays: 1, litre: 18.4, fat: 4.8 },
+    { offsetDays: 45, shift: 'Morning', litre: 14.5, fat: 4.4 },
+    { offsetDays: 42, shift: 'Evening', litre: 15.2, fat: 4.6 },
+    { offsetDays: 38, shift: 'Morning', litre: 16.0, fat: 4.5 },
+    { offsetDays: 34, shift: 'Evening', litre: 14.8, fat: 4.7 },
+    { offsetDays: 28, shift: 'Morning', litre: 17.25, fat: 4.8 },
+    { offsetDays: 22, shift: 'Evening', litre: 16.5, fat: 4.5 },
+    { offsetDays: 16, shift: 'Morning', litre: 18.0, fat: 4.6 },
+    { offsetDays: 10, shift: 'Evening', litre: 15.75, fat: 4.4 },
+    { offsetDays: 4, shift: 'Morning', litre: 17.5, fat: 4.7 },
+    { offsetDays: 2, shift: 'Evening', litre: 16.25, fat: 4.6 },
+    { offsetDays: 1, shift: 'Morning', litre: 18.4, fat: 4.8 },
   ];
 
   samplePattern.forEach((item, idx) => {
@@ -39,6 +39,7 @@ function generateDemoRecords() {
     samples.push({
       id: `demo-${idx + 1}`,
       date: `${yyyy}-${mm}-${dd}`,
+      shift: item.shift,
       litre: item.litre,
       fat: item.fat,
       createdAt: d.toISOString(),
@@ -90,10 +91,18 @@ export function clearLocalRecords() {
   localStorage.setItem(STORAGE_KEY_SEEDED, '1');
 }
 
+function normalizeShift(shift) {
+  const s = String(shift || '').trim().toLowerCase();
+  if (s === 'morning') return 'Morning';
+  if (s === 'evening') return 'Evening';
+  return '';
+}
+
 function normalizeRecord(r) {
   return {
     id: String(r.id || crypto.randomUUID()),
     date: String(r.date || '').slice(0, 10),
+    shift: normalizeShift(r.shift),
     litre: Number(parseFloat(r.litre).toFixed(2)),
     fat: Number(parseFloat(r.fat).toFixed(2)),
     createdAt: r.createdAt || new Date().toISOString(),
@@ -122,10 +131,11 @@ export async function fetchMilkRecords() {
   return { source: 'gsheet', records };
 }
 
-export async function addMilkRecord({ date, litre, fat }) {
+export async function addMilkRecord({ date, shift, litre, fat }) {
   const newRecord = normalizeRecord({
     id: crypto.randomUUID ? crypto.randomUUID() : `rec-${Date.now()}`,
     date,
+    shift: shift || 'Morning',
     litre,
     fat,
     createdAt: new Date().toISOString(),

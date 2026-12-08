@@ -8,6 +8,8 @@ import {
   ArrowRight,
   Clock,
   Sparkles,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 function getTodayString() {
@@ -52,6 +54,7 @@ export default function RecordEntryPage({
   const yesterday = useMemo(() => getYesterdayString(), []);
 
   const [date, setDate] = useState(today);
+  const [shift, setShift] = useState(() => (new Date().getHours() < 14 ? 'Morning' : 'Evening'));
   const [litre, setLitre] = useState('');
   const [fat, setFat] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -111,6 +114,7 @@ export default function RecordEntryPage({
     try {
       await onAddRecord({
         date,
+        shift,
         litre: Number(parsedLitre.toFixed(2)),
         fat: Number(parsedFat.toFixed(2)),
       });
@@ -119,8 +123,8 @@ export default function RecordEntryPage({
       setFeedback({
         type: 'success',
         text: isConnected
-          ? `Saved ${parsedLitre.toFixed(2)} L (${parsedFat.toFixed(2)}% fat) for ${date} to Google Sheet.`
-          : `Saved ${parsedLitre.toFixed(2)} L (${parsedFat.toFixed(2)}% fat) for ${date} locally.`,
+          ? `Saved ${parsedLitre.toFixed(2)} L (${parsedFat.toFixed(2)}% fat) for ${date} (${shift}) to Google Sheet.`
+          : `Saved ${parsedLitre.toFixed(2)} L (${parsedFat.toFixed(2)}% fat) for ${date} (${shift}) locally.`,
       });
     } catch (err) {
       setFeedback({
@@ -169,7 +173,7 @@ export default function RecordEntryPage({
             <div>
               <h3 className="card-title">Add Daily Record</h3>
               <p className="card-subtitle">
-                Fields: Date (Calendar), Litre (Decimal), Fat % (Decimal)
+                Fields: Date (Calendar), Shift (Morning / Evening), Litre (Decimal), Fat % (Decimal)
               </p>
             </div>
           </div>
@@ -207,6 +211,43 @@ export default function RecordEntryPage({
                 onChange={(e) => setDate(e.target.value)}
                 required
               />
+            </div>
+
+            {/* Morning & Evening Tab Section under Date */}
+            <div className="field-group">
+              <div className="field-label-row">
+                <span className="field-label">
+                  {shift === 'Morning' ? (
+                    <Sun size={16} color="#d97706" />
+                  ) : (
+                    <Moon size={16} color="#4338ca" />
+                  )}
+                  <span>Delivery Shift</span>
+                </span>
+                <span className="field-hint">Morning / Evening</span>
+              </div>
+              <div className="shift-tabs" role="tablist" aria-label="Delivery Shift">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={shift === 'Morning'}
+                  className={`shift-tab morning ${shift === 'Morning' ? 'active' : ''}`}
+                  onClick={() => setShift('Morning')}
+                >
+                  <Sun size={16} />
+                  <span>Morning</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={shift === 'Evening'}
+                  className={`shift-tab evening ${shift === 'Evening' ? 'active' : ''}`}
+                  onClick={() => setShift('Evening')}
+                >
+                  <Moon size={16} />
+                  <span>Evening</span>
+                </button>
+              </div>
             </div>
 
             {/* Litre & Fat Decimals */}
@@ -331,6 +372,15 @@ export default function RecordEntryPage({
                         <div className="recent-day">{formatted.weekday}</div>
                       </div>
                       <div className="recent-metrics">
+                        {item.shift && (
+                          <span
+                            className={`badge ${
+                              item.shift === 'Evening' ? 'badge-indigo' : 'badge-amber'
+                            }`}
+                          >
+                            {item.shift}
+                          </span>
+                        )}
                         <span className="badge badge-blue tabular-nums">
                           {Number(item.litre).toFixed(2)} L
                         </span>

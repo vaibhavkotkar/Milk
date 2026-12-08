@@ -33,8 +33,10 @@ function getOrCreateSheet() {
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(['id', 'date', 'litre', 'fat', 'createdAt']);
-    sheet.getRange(1, 1, 1, 5).setFontWeight('bold');
+    sheet.appendRow(['id', 'date', 'litre', 'fat', 'createdAt', 'shift']);
+    sheet.getRange(1, 1, 1, 6).setFontWeight('bold');
+  } else if (!sheet.getRange(1, 6).getValue()) {
+    sheet.getRange(1, 6).setValue('shift').setFontWeight('bold');
   }
   return sheet;
 }
@@ -60,6 +62,7 @@ function doGet() {
       litre: Number(r[2]) || 0,
       fat: Number(r[3]) || 0,
       createdAt: r[4] ? String(r[4]) : '',
+      shift: r[5] ? String(r[5]).trim() : '',
     });
   }
   return ContentService.createTextOutput(JSON.stringify({ ok: true, records }))
@@ -78,10 +81,11 @@ function doPost(e) {
     const litre = parseFloat(rec.litre);
     const fat = parseFloat(rec.fat);
     const createdAt = rec.createdAt || new Date().toISOString();
-    sheet.appendRow([id, date, litre, fat, createdAt]);
+    const shift = String(rec.shift || 'Morning').trim();
+    sheet.appendRow([id, date, litre, fat, createdAt, shift]);
     const lastRow = sheet.getLastRow();
     sheet.getRange(lastRow, 2).setNumberFormat('@').setValue(date);
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, record: { id, date, litre, fat, createdAt } }))
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, record: { id, date, litre, fat, createdAt, shift } }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
@@ -90,7 +94,8 @@ function doPost(e) {
     items.forEach((rec) => {
       const id = rec.id || Utilities.getUuid();
       const date = String(rec.date || '').slice(0, 10);
-      sheet.appendRow([id, date, parseFloat(rec.litre), parseFloat(rec.fat), rec.createdAt || new Date().toISOString()]);
+      const shift = String(rec.shift || '').trim();
+      sheet.appendRow([id, date, parseFloat(rec.litre), parseFloat(rec.fat), rec.createdAt || new Date().toISOString(), shift]);
       const lastRow = sheet.getLastRow();
       sheet.getRange(lastRow, 2).setNumberFormat('@').setValue(date);
     });

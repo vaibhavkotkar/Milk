@@ -19,6 +19,8 @@ import {
   Percent,
   FileSpreadsheet,
   PlusCircle,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 function toISODate(d) {
@@ -70,6 +72,14 @@ function CustomBarTooltip({ active, payload }) {
         <strong className="tabular-nums">{item.totalLitres.toFixed(2)} L</strong>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1.2rem', marginTop: '0.2rem' }}>
+        <span style={{ color: '#fcd34d' }}>Morning:</span>
+        <strong className="tabular-nums">{item.morningLitres.toFixed(2)} L</strong>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1.2rem', marginTop: '0.2rem' }}>
+        <span style={{ color: '#a5b4fc' }}>Evening:</span>
+        <strong className="tabular-nums">{item.eveningLitres.toFixed(2)} L</strong>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1.2rem', marginTop: '0.2rem' }}>
         <span style={{ color: '#94a3b8' }}>Avg Fat:</span>
         <strong className="tabular-nums">{item.avgFat.toFixed(2)}%</strong>
       </div>
@@ -89,6 +99,7 @@ export default function AnalyticsPage({
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [activePreset, setActivePreset] = useState('all');
+  const [shiftFilter, setShiftFilter] = useState('all');
   const [sortField, setSortField] = useState('date');
   const [sortDir, setSortDir] = useState('desc');
   const [deletingId, setDeletingId] = useState(null);
@@ -144,9 +155,10 @@ export default function AnalyticsPage({
     return records.filter((r) => {
       if (fromDate && r.date < fromDate) return false;
       if (toDate && r.date > toDate) return false;
+      if (shiftFilter !== 'all' && r.shift !== shiftFilter) return false;
       return true;
     });
-  }, [records, fromDate, toDate]);
+  }, [records, fromDate, toDate, shiftFilter]);
 
   const sortedRecords = useMemo(() => {
     const list = [...filteredRecords];
@@ -154,6 +166,8 @@ export default function AnalyticsPage({
       let cmp = 0;
       if (sortField === 'date') {
         cmp = a.date.localeCompare(b.date);
+      } else if (sortField === 'shift') {
+        cmp = (a.shift || '').localeCompare(b.shift || '');
       } else if (sortField === 'litre') {
         cmp = Number(a.litre) - Number(b.litre);
       } else if (sortField === 'fat') {
@@ -192,6 +206,8 @@ export default function AnalyticsPage({
           ym,
           label: formatMonthLabel(ym),
           totalLitres: 0,
+          morningLitres: 0,
+          eveningLitres: 0,
           weightedFatSum: 0,
           count: 0,
         });
@@ -200,6 +216,8 @@ export default function AnalyticsPage({
       const l = Number(r.litre || 0);
       const f = Number(r.fat || 0);
       bucket.totalLitres += l;
+      if (r.shift === 'Morning') bucket.morningLitres += l;
+      else if (r.shift === 'Evening') bucket.eveningLitres += l;
       bucket.weightedFatSum += l * f;
       bucket.count += 1;
     });
@@ -210,6 +228,8 @@ export default function AnalyticsPage({
         ym: item.ym,
         label: item.label,
         totalLitres: Number(item.totalLitres.toFixed(2)),
+        morningLitres: Number(item.morningLitres.toFixed(2)),
+        eveningLitres: Number(item.eveningLitres.toFixed(2)),
         avgFat:
           item.totalLitres > 0
             ? Number((item.weightedFatSum / item.totalLitres).toFixed(2))
@@ -238,13 +258,14 @@ export default function AnalyticsPage({
   }
 
   function handleExportCsv() {
-    const headers = ['Date', 'Litre', 'Fat (%)'];
+    const headers = ['Date', 'Shift', 'Litre', 'Fat (%)'];
     const rows = sortedRecords.map((r) => [
       r.date,
+      r.shift || '-',
       Number(r.litre).toFixed(2),
       Number(r.fat).toFixed(2),
     ]);
-    rows.push(['TOTAL', totals.totalLitres.toFixed(2), totals.avgFat.toFixed(2)]);
+    rows.push(['TOTAL', '', totals.totalLitres.toFixed(2), totals.avgFat.toFixed(2)]);
 
     const csvContent = [headers, ...rows].map((row) => row.join(',')).join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -312,23 +333,42 @@ export default function AnalyticsPage({
           </div>
         </div>
 
-        <div className="quick-chips">
-          {[
-            { id: 'all', label: 'All Time' },
-            { id: 'thisMonth', label: 'This Month' },
-            { id: 'lastMonth', label: 'Last Month' },
-            { id: 'last3Months', label: 'Last 3 Months' },
-            { id: 'thisYear', label: 'This Year' },
-          ].map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={`chip-btn ${activePreset === preset.id ? 'active' : ''}`}
-              onClick={() => applyPreset(preset.id)}
-            >
-              {preset.label}
-            </button>
-          ))}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-end' }}>
+          <div className="quick-chips">
+            {[
+              { id: 'all', label: 'All Time' },
+              { id: 'thisMonth', label: 'This Month' },
+              { id: 'lastMonth', label: 'Last Month' },
+              { id: 'last3Months', label: 'Last 3 Months' },
+              { id: 'thisYear', label: 'This Year' },
+            ].map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`chip-btn ${activePreset === preset.id ? 'active' : ''}`}
+                onClick={() => applyPreset(preset.id)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="quick-chips">
+            {[
+              { id: 'all', label: 'All Shifts' },
+              { id: 'Morning', label: 'Morning' },
+              { id: 'Evening', label: 'Evening' },
+            ].map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`chip-btn ${shiftFilter === s.id ? 'active' : ''}`}
+                onClick={() => setShiftFilter(s.id)}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -462,6 +502,16 @@ export default function AnalyticsPage({
                   </button>
                 </th>
                 <th>Day</th>
+                <th>
+                  <button
+                    type="button"
+                    className="th-sort-btn"
+                    onClick={() => toggleSort('shift')}
+                  >
+                    <span>Shift</span>
+                    <ArrowUpDown size={13} />
+                  </button>
+                </th>
                 <th className="text-right">
                   <button
                     type="button"
@@ -489,7 +539,7 @@ export default function AnalyticsPage({
             <tbody>
               {sortedRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     <div className="empty-state">
                       No milk delivery records found for the selected filter.
                     </div>
@@ -505,6 +555,21 @@ export default function AnalyticsPage({
                       </td>
                       <td style={{ fontWeight: 600 }}>{formatted.date}</td>
                       <td style={{ color: 'var(--text-muted)' }}>{formatted.weekday}</td>
+                      <td>
+                        {row.shift === 'Morning' ? (
+                          <span className="badge badge-amber" style={{ gap: '0.3rem' }}>
+                            <Sun size={12} />
+                            <span>Morning</span>
+                          </span>
+                        ) : row.shift === 'Evening' ? (
+                          <span className="badge badge-indigo" style={{ gap: '0.3rem' }}>
+                            <Moon size={12} />
+                            <span>Evening</span>
+                          </span>
+                        ) : (
+                          <span style={{ color: 'var(--text-light)' }}>—</span>
+                        )}
+                      </td>
                       <td className="text-right tabular-nums" style={{ fontWeight: 700 }}>
                         {Number(row.litre).toFixed(2)} L
                       </td>
@@ -533,7 +598,7 @@ export default function AnalyticsPage({
             {/* TOTAL ROW BELOW TABLE */}
             <tfoot>
               <tr>
-                <td colSpan={3}>
+                <td colSpan={4}>
                   TOTAL ({totals.count} {totals.count === 1 ? 'record' : 'records'})
                 </td>
                 <td className="text-right tabular-nums">
