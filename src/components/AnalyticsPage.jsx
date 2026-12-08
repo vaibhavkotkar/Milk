@@ -222,7 +222,8 @@ export default function AnalyticsPage({
       0
     );
     const avgFat = fatLitres > 0 ? weightedFat / fatLitres : null;
-    const avgLitrePerEntry = count > 0 ? totalLitres / count : 0;
+    const uniqueDays = new Set(filteredRecords.map((r) => r.date).filter(Boolean)).size;
+    const avgLitrePerDay = uniqueDays > 0 ? totalLitres / uniqueDays : 0;
 
     return {
       count,
@@ -230,7 +231,8 @@ export default function AnalyticsPage({
       morningLitres,
       eveningLitres,
       avgFat,
-      avgLitrePerEntry,
+      uniqueDays,
+      avgLitrePerDay,
     };
   }, [filteredRecords]);
 
@@ -567,13 +569,15 @@ export default function AnalyticsPage({
 
         <div className="kpi-card">
           <span className="kpi-label">
-            <span>Avg Per Delivery</span>
+            <span>Avg. ltr per day</span>
             <BarChart3 size={15} color="var(--primary)" />
           </span>
           <span className="kpi-value tabular-nums">
-            {totals.avgLitrePerEntry.toFixed(2)} L
+            {totals.avgLitrePerDay.toFixed(2)} L
           </span>
-          <span className="kpi-sub">Mean volume per record</span>
+          <span className="kpi-sub tabular-nums">
+            Across {totals.uniqueDays} {totals.uniqueDays === 1 ? 'day' : 'days'}
+          </span>
         </div>
       </div>
 
