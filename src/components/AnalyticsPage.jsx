@@ -16,7 +16,6 @@ import {
   Trash2,
   ArrowUpDown,
   Droplets,
-  Percent,
   FileSpreadsheet,
   PlusCircle,
   Sun,
@@ -401,17 +400,6 @@ export default function AnalyticsPage({
           <span className="kpi-sub tabular-nums">
             Morning {totals.morningLitres.toFixed(2)} L &bull; Evening {totals.eveningLitres.toFixed(2)} L
           </span>
-        </div>
-
-        <div className="kpi-card">
-          <span className="kpi-label">
-            <span>Weighted Avg Fat</span>
-            <Percent size={15} color="var(--emerald)" />
-          </span>
-          <span className="kpi-value tabular-nums">
-            {totals.avgFat.toFixed(2)}%
-          </span>
-          <span className="kpi-sub">Weighted by litres delivered</span>
         </div>
 
         <div className="kpi-card">
