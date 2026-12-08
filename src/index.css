@@ -740,6 +740,36 @@ body {
   color: var(--text-muted);
 }
 
+.filter-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-height: 18px;
+}
+
+.date-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--danger);
+  cursor: pointer;
+}
+
+.date-clear-btn:hover {
+  text-decoration: underline;
+}
+
+.clear-dates-btn {
+  align-self: flex-end;
+}
+
 .filter-field .input-control {
   padding: 0.5rem 0.75rem;
   font-size: 0.86rem;
@@ -1175,7 +1205,8 @@ body {
     gap: 0.65rem;
   }
 
-  .filter-dates > div:first-child {
+  .filter-dates > div:first-child,
+  .clear-dates-btn {
     grid-column: 1 / -1;
     padding-bottom: 0 !important;
   }

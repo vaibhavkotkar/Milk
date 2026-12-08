@@ -20,6 +20,7 @@ import {
   PlusCircle,
   Sun,
   Moon,
+  X,
 } from 'lucide-react';
 
 function toISODate(d) {
@@ -145,9 +146,21 @@ export default function AnalyticsPage({
   }
 
   function handleDateChange(type, value) {
-    setActivePreset('custom');
-    if (type === 'from') setFromDate(value);
-    else setToDate(value);
+    const nextFrom = type === 'from' ? value : fromDate;
+    const nextTo = type === 'to' ? value : toDate;
+    setFromDate(nextFrom);
+    setToDate(nextTo);
+    setActivePreset(!nextFrom && !nextTo ? 'all' : 'custom');
+  }
+
+  function clearDateField(type) {
+    handleDateChange(type, '');
+  }
+
+  function clearBothDates() {
+    setFromDate('');
+    setToDate('');
+    setActivePreset('all');
   }
 
   const filteredRecords = useMemo(() => {
@@ -347,7 +360,20 @@ export default function AnalyticsPage({
             <span>Date Filter:</span>
           </div>
           <div className="filter-field">
-            <label htmlFor="filter-from">From Date</label>
+            <div className="filter-label-row">
+              <label htmlFor="filter-from">From Date</label>
+              {fromDate && (
+                <button
+                  type="button"
+                  className="date-clear-btn"
+                  onClick={() => clearDateField('from')}
+                  title="Clear From Date"
+                >
+                  <X size={12} />
+                  <span>Clear</span>
+                </button>
+              )}
+            </div>
             <input
               id="filter-from"
               type="date"
@@ -357,7 +383,20 @@ export default function AnalyticsPage({
             />
           </div>
           <div className="filter-field">
-            <label htmlFor="filter-to">To Date</label>
+            <div className="filter-label-row">
+              <label htmlFor="filter-to">To Date</label>
+              {toDate && (
+                <button
+                  type="button"
+                  className="date-clear-btn"
+                  onClick={() => clearDateField('to')}
+                  title="Clear To Date"
+                >
+                  <X size={12} />
+                  <span>Clear</span>
+                </button>
+              )}
+            </div>
             <input
               id="filter-to"
               type="date"
@@ -366,6 +405,17 @@ export default function AnalyticsPage({
               onChange={(e) => handleDateChange('to', e.target.value)}
             />
           </div>
+          {(fromDate || toDate) && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm clear-dates-btn"
+              onClick={clearBothDates}
+              title="Clear both From and To dates"
+            >
+              <X size={14} />
+              <span>Clear Dates</span>
+            </button>
+          )}
         </div>
 
         <div className="filter-chips-col">
