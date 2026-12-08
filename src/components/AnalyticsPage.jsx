@@ -11,16 +11,20 @@ import {
 } from 'recharts';
 import {
   BarChart3,
+  Calendar,
   CalendarRange,
   Download,
+  Pencil,
   Trash2,
   ArrowUpDown,
   Droplets,
+  Percent,
   FileSpreadsheet,
   PlusCircle,
   Sun,
   Moon,
   X,
+  AlertCircle,
 } from 'lucide-react';
 
 function toISODate(d) {
@@ -81,7 +85,9 @@ function CustomBarTooltip({ active, payload }) {
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1.2rem', marginTop: '0.2rem' }}>
         <span style={{ color: '#94a3b8' }}>Avg Fat:</span>
-        <strong className="tabular-nums">{item.avgFat.toFixed(2)}%</strong>
+        <strong className="tabular-nums">
+          {item.avgFat !== null ? `${item.avgFat.toFixed(2)}%` : '—'}
+        </strong>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1.2rem', marginTop: '0.2rem' }}>
         <span style={{ color: '#94a3b8' }}>Deliveries:</span>
@@ -93,6 +99,7 @@ function CustomBarTooltip({ active, payload }) {
 
 export default function AnalyticsPage({
   records,
+  onUpdateRecord,
   onDeleteRecord,
   onGoToEntry,
 }) {
@@ -103,6 +110,13 @@ export default function AnalyticsPage({
   const [sortField, setSortField] = useState('date');
   const [sortDir, setSortDir] = useState('desc');
   const [deletingId, setDeletingId] = useState(null);
+  const [editingRow, setEditingRow] = useState(null);
+  const [editDate, setEditDate] = useState('');
+  const [editShift, setEditShift] = useState('Morning');
+  const [editLitre, setEditLitre] = useState('');
+  const [editFat, setEditFat] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState('');
 
   function applyPreset(preset) {
     const now = new Date();
@@ -183,7 +197,7 @@ export default function AnalyticsPage({
       } else if (sortField === 'litre') {
         cmp = Number(a.litre) - Number(b.litre);
       } else if (sortField === 'fat') {
-        cmp = Number(a.fat) - Number(b.fat);
+        cmp = Number(a.fat ?? -1) - Number(b.fat ?? -1);
       }
       return sortDir === 'asc' ? cmp : -cmp;
     });
@@ -199,11 +213,15 @@ export default function AnalyticsPage({
     const eveningLitres = filteredRecords
       .filter((r) => r.shift === 'Evening')
       .reduce((s, r) => s + Number(r.litre || 0), 0);
-    const weightedFat = filteredRecords.reduce(
+    const fatRows = filteredRecords.filter(
+      (r) => r.fat !== null && r.fat !== undefined && Number(r.fat) > 0
+    );
+    const fatLitres = fatRows.reduce((s, r) => s + Number(r.litre || 0), 0);
+    const weightedFat = fatRows.reduce(
       (s, r) => s + Number(r.litre || 0) * Number(r.fat || 0),
       0
     );
-    const avgFat = totalLitres > 0 ? weightedFat / totalLitres : 0;
+    const avgFat = fatLitres > 0 ? weightedFat / fatLitres : null;
     const avgLitrePerEntry = count > 0 ? totalLitres / count : 0;
 
     return {
@@ -230,17 +248,22 @@ export default function AnalyticsPage({
           eveningLitres: 0,
           otherLitres: 0,
           weightedFatSum: 0,
+          fatLitreSum: 0,
           count: 0,
         });
       }
       const bucket = map.get(ym);
       const l = Number(r.litre || 0);
-      const f = Number(r.fat || 0);
+      const hasFat = r.fat !== null && r.fat !== undefined && Number(r.fat) > 0;
+      const f = hasFat ? Number(r.fat) : 0;
       bucket.totalLitres += l;
       if (r.shift === 'Morning') bucket.morningLitres += l;
       else if (r.shift === 'Evening') bucket.eveningLitres += l;
       else bucket.otherLitres += l;
-      bucket.weightedFatSum += l * f;
+      if (hasFat) {
+        bucket.weightedFatSum += l * f;
+        bucket.fatLitreSum += l;
+      }
       bucket.count += 1;
     });
 
@@ -254,9 +277,9 @@ export default function AnalyticsPage({
         eveningLitres: Number(item.eveningLitres.toFixed(2)),
         otherLitres: Number(item.otherLitres.toFixed(2)),
         avgFat:
-          item.totalLitres > 0
-            ? Number((item.weightedFatSum / item.totalLitres).toFixed(2))
-            : 0,
+          item.fatLitreSum > 0
+            ? Number((item.weightedFatSum / item.fatLitreSum).toFixed(2))
+            : null,
         count: item.count,
       }));
   }, [filteredRecords]);
@@ -295,6 +318,60 @@ export default function AnalyticsPage({
     return <span style={{ color: 'var(--text-light)' }}>—</span>;
   }
 
+  function openEditModal(row) {
+    setEditingRow(row);
+    setEditDate(row.date || '');
+    setEditShift(row.shift === 'Evening' ? 'Evening' : 'Morning');
+    setEditLitre(row.litre !== undefined && row.litre !== null ? String(row.litre) : '');
+    setEditFat(row.fat !== null && row.fat !== undefined ? String(row.fat) : '');
+    setEditError('');
+  }
+
+  function closeEditModal() {
+    if (editSaving) return;
+    setEditingRow(null);
+    setEditError('');
+  }
+
+  async function handleEditSubmit(e) {
+    e.preventDefault();
+    if (!editingRow) return;
+    setEditError('');
+
+    const parsedLitre = parseFloat(editLitre);
+    const trimmedFat = String(editFat || '').trim();
+    const hasFat = trimmedFat !== '';
+    const parsedFat = hasFat ? parseFloat(trimmedFat) : null;
+
+    if (!editDate) {
+      setEditError('Please select a delivery date.');
+      return;
+    }
+    if (isNaN(parsedLitre) || parsedLitre <= 0) {
+      setEditError('Please enter a valid milk quantity in litres (greater than 0).');
+      return;
+    }
+    if (hasFat && (isNaN(parsedFat) || parsedFat <= 0 || parsedFat > 20)) {
+      setEditError('Please enter a valid Fat % decimal (0.1 - 20.0), or leave blank.');
+      return;
+    }
+
+    setEditSaving(true);
+    try {
+      await onUpdateRecord(editingRow.id, {
+        date: editDate,
+        shift: editShift,
+        litre: Number(parsedLitre.toFixed(2)),
+        fat: hasFat ? Number(parsedFat.toFixed(2)) : null,
+      });
+      setEditingRow(null);
+    } catch (err) {
+      setEditError(err.message || 'Could not update record.');
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
   async function handleDelete(id) {
     if (!window.confirm('Delete this milk delivery record?')) return;
     setDeletingId(id);
@@ -311,9 +388,14 @@ export default function AnalyticsPage({
       r.date,
       r.shift || '-',
       Number(r.litre).toFixed(2),
-      Number(r.fat).toFixed(2),
+      r.fat !== null && r.fat !== undefined ? Number(r.fat).toFixed(2) : '',
     ]);
-    rows.push(['TOTAL', '', totals.totalLitres.toFixed(2), totals.avgFat.toFixed(2)]);
+    rows.push([
+      'TOTAL',
+      '',
+      totals.totalLitres.toFixed(2),
+      totals.avgFat !== null ? totals.avgFat.toFixed(2) : '',
+    ]);
 
     const csvContent = [headers, ...rows].map((row) => row.join(',')).join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -631,7 +713,7 @@ export default function AnalyticsPage({
                     <ArrowUpDown size={13} />
                   </button>
                 </th>
-                <th className="text-right" style={{ width: '80px' }}>Action</th>
+                <th className="text-right" style={{ width: '96px' }}>Action</th>
               </tr>
             </thead>
 
@@ -659,20 +741,34 @@ export default function AnalyticsPage({
                         {Number(row.litre).toFixed(2)} L
                       </td>
                       <td className="text-right tabular-nums">
-                        <span className="badge badge-emerald">
-                          {Number(row.fat).toFixed(2)}%
-                        </span>
+                        {row.fat !== null && row.fat !== undefined ? (
+                          <span className="badge badge-emerald">
+                            {Number(row.fat).toFixed(2)}%
+                          </span>
+                        ) : (
+                          <span style={{ color: 'var(--text-light)' }}>—</span>
+                        )}
                       </td>
                       <td className="text-right">
-                        <button
-                          type="button"
-                          className="btn-danger-ghost"
-                          title="Delete record"
-                          disabled={deletingId === row.id}
-                          onClick={() => handleDelete(row.id)}
-                        >
-                          <Trash2 size={15} />
-                        </button>
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className="btn-edit-ghost"
+                            title="Edit record"
+                            onClick={() => openEditModal(row)}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-danger-ghost"
+                            title="Delete record"
+                            disabled={deletingId === row.id}
+                            onClick={() => handleDelete(row.id)}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -690,7 +786,7 @@ export default function AnalyticsPage({
                   {totals.totalLitres.toFixed(2)} L
                 </td>
                 <td className="text-right tabular-nums">
-                  Avg {totals.avgFat.toFixed(2)}%
+                  {totals.avgFat !== null ? `Avg ${totals.avgFat.toFixed(2)}%` : 'Avg —'}
                 </td>
                 <td />
               </tr>
@@ -738,8 +834,16 @@ export default function AnalyticsPage({
                         <div className="recent-date">{formatted.date}</div>
                         <div className="recent-day">{formatted.weekday}</div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                         {renderShiftCell(row)}
+                        <button
+                          type="button"
+                          className="btn-edit-ghost"
+                          title="Edit record"
+                          onClick={() => openEditModal(row)}
+                        >
+                          <Pencil size={16} />
+                        </button>
                         <button
                           type="button"
                           className="btn-danger-ghost"
@@ -756,9 +860,11 @@ export default function AnalyticsPage({
                       <span className="badge badge-blue tabular-nums" style={{ fontSize: '0.86rem', padding: '0.3rem 0.65rem' }}>
                         {Number(row.litre).toFixed(2)} L
                       </span>
-                      <span className="badge badge-emerald tabular-nums" style={{ fontSize: '0.86rem', padding: '0.3rem 0.65rem' }}>
-                        {Number(row.fat).toFixed(2)}% Fat
-                      </span>
+                      {row.fat !== null && row.fat !== undefined && (
+                        <span className="badge badge-emerald tabular-nums" style={{ fontSize: '0.86rem', padding: '0.3rem 0.65rem' }}>
+                          {Number(row.fat).toFixed(2)}% Fat
+                        </span>
+                      )}
                     </div>
                   </div>
                 );
@@ -781,12 +887,140 @@ export default function AnalyticsPage({
                 Weighted Avg Fat
               </div>
               <div className="tabular-nums" style={{ fontSize: '1.1rem', fontWeight: 800, marginTop: '0.15rem' }}>
-                {totals.avgFat.toFixed(2)}%
+                {totals.avgFat !== null ? `${totals.avgFat.toFixed(2)}%` : '—'}
               </div>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Edit Record Modal */}
+      {editingRow && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Edit Milk Record">
+          <div className="modal-panel" style={{ maxWidth: '480px' }}>
+            <div className="modal-header">
+              <h3 className="modal-title">Edit Milk Delivery Record</h3>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={closeEditModal}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <form className="form-stack" onSubmit={handleEditSubmit}>
+              <div className="field-group">
+                <label className="field-label" htmlFor="edit-date">
+                  <Calendar size={16} color="var(--primary)" />
+                  <span>Delivery Date</span>
+                </label>
+                <input
+                  id="edit-date"
+                  type="date"
+                  className="input-control"
+                  value={editDate}
+                  onChange={(e) => setEditDate(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="field-group">
+                <span className="field-label">
+                  {editShift === 'Morning' ? (
+                    <Sun size={16} color="#d97706" />
+                  ) : (
+                    <Moon size={16} color="#4338ca" />
+                  )}
+                  <span>Delivery Shift</span>
+                </span>
+                <div className="shift-tabs" role="tablist" aria-label="Edit Delivery Shift">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editShift === 'Morning'}
+                    className={`shift-tab morning ${editShift === 'Morning' ? 'active' : ''}`}
+                    onClick={() => setEditShift('Morning')}
+                  >
+                    <Sun size={16} />
+                    <span>Morning</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editShift === 'Evening'}
+                    className={`shift-tab evening ${editShift === 'Evening' ? 'active' : ''}`}
+                    onClick={() => setEditShift('Evening')}
+                  >
+                    <Moon size={16} />
+                    <span>Evening</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="two-col-inputs">
+                <div className="field-group">
+                  <label className="field-label" htmlFor="edit-litre">
+                    <Droplets size={16} color="var(--primary)" />
+                    <span>Litre</span>
+                  </label>
+                  <div className="input-wrapper">
+                    <input
+                      id="edit-litre"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      inputMode="decimal"
+                      className="input-control input-with-unit tabular-nums"
+                      value={editLitre}
+                      onChange={(e) => setEditLitre(e.target.value)}
+                      required
+                    />
+                    <span className="input-unit">L</span>
+                  </div>
+                </div>
+
+                <div className="field-group">
+                  <div className="field-label-row">
+                    <label className="field-label" htmlFor="edit-fat">
+                      <Percent size={16} color="var(--emerald)" />
+                      <span>Fat</span>
+                    </label>
+                    <span className="field-hint">Optional</span>
+                  </div>
+                  <div className="input-wrapper">
+                    <input
+                      id="edit-fat"
+                      type="number"
+                      step="0.01"
+                      min="0.1"
+                      max="20"
+                      inputMode="decimal"
+                      placeholder="Optional"
+                      className="input-control input-with-unit tabular-nums"
+                      value={editFat}
+                      onChange={(e) => setEditFat(e.target.value)}
+                    />
+                    <span className="input-unit">%</span>
+                  </div>
+                </div>
+              </div>
+
+              {editError && (
+                <div className="alert alert-error">
+                  <AlertCircle size={17} style={{ flexShrink: 0 }} />
+                  <span>{editError}</span>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
+                <button type="button" className="btn btn-secondary" onClick={closeEditModal} disabled={editSaving}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={editSaving}>
+                  {editSaving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
