@@ -840,52 +840,104 @@ body {
   color: var(--badge-indigo-text);
 }
 
-.shift-badge-btn {
-  border: none;
-  font-family: inherit;
-  gap: 0.3rem;
-  cursor: pointer;
-  transition: transform 0.12s ease, opacity 0.15s ease;
-}
-
-.shift-badge-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  opacity: 0.9;
-}
-
-.inline-shift-picker {
-  display: inline-flex;
+/* Cross-Filtering Interactive Controls */
+.cross-filter-bar {
+  display: flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: space-between;
   flex-wrap: wrap;
+  gap: 0.65rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.65rem 1rem;
+  margin-bottom: 1.15rem;
+  box-shadow: var(--shadow-sm);
 }
 
-.mini-shift-btn {
+.cross-filter-label {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.24rem 0.55rem;
-  border-radius: 999px;
-  font-family: inherit;
-  font-size: 0.74rem;
-  font-weight: 600;
-  cursor: pointer;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.kpi-shift-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.15rem;
+}
+
+.kpi-shift-pill {
   border: 1px solid var(--border);
   background: var(--bg-subtle);
   color: var(--text-muted);
-  transition: all 0.14s ease;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
 }
 
-.mini-shift-btn.morning:hover:not(:disabled) {
+.kpi-shift-pill.morning:hover,
+.kpi-shift-pill.morning.active {
   background: var(--shift-morning-bg);
   color: var(--shift-morning-text);
   border-color: var(--shift-morning-border);
 }
 
-.mini-shift-btn.evening:hover:not(:disabled) {
+.kpi-shift-pill.evening:hover,
+.kpi-shift-pill.evening.active {
   background: var(--shift-evening-bg);
   color: var(--shift-evening-text);
   border-color: var(--shift-evening-border);
+}
+
+.cross-filter-badge {
+  border: 1px solid transparent;
+  font-family: inherit;
+  gap: 0.3rem;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.cross-filter-badge:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.cross-filter-badge.is-filtered {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.table-date-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+  border-bottom: 1px dashed transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.table-date-btn:hover {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.table-date-btn.active {
+  color: var(--primary);
+  font-weight: 700;
+  border-bottom-color: var(--primary);
 }
 
 /* Morning / Evening Shift Tabs */
