@@ -82,6 +82,13 @@ function inferShiftFromCreatedAt(createdAt) {
   return dt.getHours() < 14 ? 'Morning' : 'Evening';
 }
 
+function normalizeFat(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const num = parseFloat(val);
+  if (Number.isNaN(num) || num <= 0) return null;
+  return Number(num.toFixed(2));
+}
+
 function normalizeRecord(r, shiftCache = getShiftCache()) {
   const id = String(r.id || crypto.randomUUID());
   const resolvedShift =
@@ -94,7 +101,7 @@ function normalizeRecord(r, shiftCache = getShiftCache()) {
     date: String(r.date || '').slice(0, 10),
     shift: resolvedShift,
     litre: Number(parseFloat(r.litre).toFixed(2)),
-    fat: Number(parseFloat(r.fat).toFixed(2)),
+    fat: normalizeFat(r.fat),
     createdAt: r.createdAt || new Date().toISOString(),
   };
 }
@@ -169,6 +176,78 @@ export async function addMilkRecord({ date, shift, litre, fat }) {
     source: 'gsheet',
     record: savedRecord,
   };
+}
+
+export async function updateMilkRecord(id, { date, shift, litre, fat }) {
+  const selectedShift = normalizeShift(shift) || 'Morning';
+  const normalizedFat = normalizeFat(fat);
+  const normalizedLitre = Number(parseFloat(litre).toFixed(2));
+  const cleanDate = String(date || '').slice(0, 10);
+
+  cacheRecordShift(id, selectedShift);
+
+  const url = getSheetWebAppUrl();
+  if (!url) {
+    const current = getLocalRecords();
+    let updatedItem = null;
+    const nextList = current.map((r) => {
+      if (r.id !== id) return r;
+      updatedItem = normalizeRecord({
+        ...r,
+        date: cleanDate,
+        shift: selectedShift,
+        litre: normalizedLitre,
+        fat: normalizedFat,
+      });
+      return updatedItem;
+    });
+    saveLocalRecords(nextList);
+    if (!updatedItem) {
+      throw new Error('Record not found.');
+    }
+    return { source: 'local', record: updatedItem };
+  }
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'update',
+      record: {
+        id,
+        date: cleanDate,
+        shift: selectedShift,
+        litre: normalizedLitre,
+        fat: normalizedFat,
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Google Sheet update failed (${res.status})`);
+  }
+  const data = await res.json();
+  if (!data.ok) {
+    if (String(data.error || '').toLowerCase().includes('action')) {
+      throw new Error(
+        'Please update Code.gs in your Google Sheet (Extensions → Apps Script) and deploy a New version to edit records in G-Sheet.'
+      );
+    }
+    throw new Error(data.error || 'Failed to update record in Google Sheet');
+  }
+
+  const savedRecord = normalizeRecord({
+    id,
+    date: cleanDate,
+    litre: normalizedLitre,
+    fat: normalizedFat,
+    shift: selectedShift,
+    ...(data.record || {}),
+    shift: (data.record && data.record.shift) || selectedShift,
+  });
+  cacheRecordShift(savedRecord.id, savedRecord.shift);
+
+  return { source: 'gsheet', record: savedRecord };
 }
 
 export async function deleteMilkRecord(id) {

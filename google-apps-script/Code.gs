@@ -55,11 +55,13 @@ function doGet() {
     for (let i = 1; i < values.length; i++) {
       const row = values[i];
       if (!row[1] && !row[2]) continue;
+      const rawFat = row[3];
+      const hasFat = rawFat !== '' && rawFat !== null && rawFat !== undefined && !isNaN(Number(rawFat));
       records.push({
         id: String(row[0] || 'row-' + (i + 1)),
         date: formatDateCell(row[1]),
         litre: Number(row[2]) || 0,
-        fat: Number(row[3]) || 0,
+        fat: hasFat ? Number(rawFat) : null,
         createdAt: row[4] ? String(row[4]) : '',
         shift: row[5] ? String(row[5]).trim() : '',
       });
@@ -86,15 +88,16 @@ function doPost(e) {
       const id = record.id || Utilities.getUuid();
       const date = String(record.date || '').slice(0, 10);
       const litre = parseFloat(record.litre);
-      const fat = parseFloat(record.fat);
+      const hasFat = record.fat !== '' && record.fat !== null && record.fat !== undefined && !isNaN(parseFloat(record.fat));
+      const fat = hasFat ? parseFloat(record.fat) : null;
       const createdAt = record.createdAt || new Date().toISOString();
       const shift = String(record.shift || 'Morning').trim();
 
-      if (!date || isNaN(litre) || isNaN(fat)) {
-        throw new Error('Invalid record: date, litre, and fat are required.');
+      if (!date || isNaN(litre)) {
+        throw new Error('Invalid record: date and litre are required.');
       }
 
-      sheet.appendRow([id, date, litre, fat, createdAt, shift]);
+      sheet.appendRow([id, date, litre, fat === null ? '' : fat, createdAt, shift]);
       const lastRow = sheet.getLastRow();
       sheet.getRange(lastRow, 2).setNumberFormat('@').setValue(date);
 
@@ -113,11 +116,12 @@ function doPost(e) {
         const id = item.id || Utilities.getUuid();
         const date = String(item.date || '').slice(0, 10);
         const litre = parseFloat(item.litre);
-        const fat = parseFloat(item.fat);
+        const hasFat = item.fat !== '' && item.fat !== null && item.fat !== undefined && !isNaN(parseFloat(item.fat));
+        const fat = hasFat ? parseFloat(item.fat) : null;
         const createdAt = item.createdAt || new Date().toISOString();
         const shift = String(item.shift || '').trim();
-        if (date && !isNaN(litre) && !isNaN(fat)) {
-          sheet.appendRow([id, date, litre, fat, createdAt, shift]);
+        if (date && !isNaN(litre)) {
+          sheet.appendRow([id, date, litre, fat === null ? '' : fat, createdAt, shift]);
           const lastRow = sheet.getLastRow();
           sheet.getRange(lastRow, 2).setNumberFormat('@').setValue(date);
           added.push({ id, date, litre, fat, createdAt, shift });
@@ -129,14 +133,39 @@ function doPost(e) {
     }
 
     if (action === 'update') {
-      const idToUpdate = String(payload.id || '');
-      const newShift = String(payload.shift || '').trim();
+      const rec = payload.record || payload;
+      const idToUpdate = String(rec.id || payload.id || '');
       const values = sheet.getDataRange().getValues();
       for (let i = 1; i < values.length; i++) {
         if (String(values[i][0]) === idToUpdate) {
-          sheet.getRange(i + 1, 6).setValue(newShift);
+          const rowNum = i + 1;
+          const date = rec.date ? String(rec.date).slice(0, 10) : formatDateCell(values[i][1]);
+          const litre = rec.litre !== undefined ? parseFloat(rec.litre) : Number(values[i][2]);
+          const hasFat = rec.fat !== '' && rec.fat !== null && rec.fat !== undefined && !isNaN(parseFloat(rec.fat));
+          const fat = rec.fat === null || rec.fat === '' ? null : (hasFat ? parseFloat(rec.fat) : null);
+          const shift = rec.shift !== undefined ? String(rec.shift || '').trim() : String(values[i][5] || '').trim();
+
+          if (!date || isNaN(litre)) {
+            throw new Error('Invalid update: date and litre are required.');
+          }
+
+          sheet.getRange(rowNum, 2).setNumberFormat('@').setValue(date);
+          sheet.getRange(rowNum, 3).setValue(litre);
+          sheet.getRange(rowNum, 4).setValue(fat === null ? '' : fat);
+          sheet.getRange(rowNum, 6).setValue(shift);
+
           return ContentService.createTextOutput(
-            JSON.stringify({ ok: true, id: idToUpdate, shift: newShift })
+            JSON.stringify({
+              ok: true,
+              record: {
+                id: idToUpdate,
+                date,
+                litre,
+                fat,
+                createdAt: values[i][4] ? String(values[i][4]) : '',
+                shift,
+              },
+            })
           ).setMimeType(ContentService.MimeType.JSON);
         }
       }

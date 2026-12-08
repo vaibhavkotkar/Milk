@@ -56,11 +56,13 @@ function doGet() {
   for (let i = 1; i < values.length; i++) {
     const r = values[i];
     if (!r[1] && !r[2]) continue;
+    const rawFat = r[3];
+    const hasFat = rawFat !== '' && rawFat !== null && rawFat !== undefined && !isNaN(Number(rawFat));
     records.push({
       id: String(r[0] || 'row-' + (i + 1)),
       date: formatDateCell(r[1]),
       litre: Number(r[2]) || 0,
-      fat: Number(r[3]) || 0,
+      fat: hasFat ? Number(rawFat) : null,
       createdAt: r[4] ? String(r[4]) : '',
       shift: r[5] ? String(r[5]).trim() : '',
     });
@@ -79,10 +81,11 @@ function doPost(e) {
     const id = rec.id || Utilities.getUuid();
     const date = String(rec.date || '').slice(0, 10);
     const litre = parseFloat(rec.litre);
-    const fat = parseFloat(rec.fat);
+    const hasFat = rec.fat !== '' && rec.fat !== null && rec.fat !== undefined && !isNaN(parseFloat(rec.fat));
+    const fat = hasFat ? parseFloat(rec.fat) : null;
     const createdAt = rec.createdAt || new Date().toISOString();
     const shift = String(rec.shift || 'Morning').trim();
-    sheet.appendRow([id, date, litre, fat, createdAt, shift]);
+    sheet.appendRow([id, date, litre, fat === null ? '' : fat, createdAt, shift]);
     const lastRow = sheet.getLastRow();
     sheet.getRange(lastRow, 2).setNumberFormat('@').setValue(date);
     return ContentService.createTextOutput(JSON.stringify({ ok: true, record: { id, date, litre, fat, createdAt, shift } }))
@@ -94,8 +97,10 @@ function doPost(e) {
     items.forEach((rec) => {
       const id = rec.id || Utilities.getUuid();
       const date = String(rec.date || '').slice(0, 10);
+      const hasFat = rec.fat !== '' && rec.fat !== null && rec.fat !== undefined && !isNaN(parseFloat(rec.fat));
+      const fat = hasFat ? parseFloat(rec.fat) : '';
       const shift = String(rec.shift || '').trim();
-      sheet.appendRow([id, date, parseFloat(rec.litre), parseFloat(rec.fat), rec.createdAt || new Date().toISOString(), shift]);
+      sheet.appendRow([id, date, parseFloat(rec.litre), fat, rec.createdAt || new Date().toISOString(), shift]);
       const lastRow = sheet.getLastRow();
       sheet.getRange(lastRow, 2).setNumberFormat('@').setValue(date);
     });
@@ -104,13 +109,22 @@ function doPost(e) {
   }
 
   if (action === 'update') {
-    const idToUpdate = String(payload.id || '');
-    const newShift = String(payload.shift || '').trim();
+    const rec = payload.record || payload;
+    const idToUpdate = String(rec.id || payload.id || '');
     const values = sheet.getDataRange().getValues();
     for (let i = 1; i < values.length; i++) {
       if (String(values[i][0]) === idToUpdate) {
-        sheet.getRange(i + 1, 6).setValue(newShift);
-        return ContentService.createTextOutput(JSON.stringify({ ok: true, id: idToUpdate, shift: newShift }))
+        const rowNum = i + 1;
+        const date = rec.date ? String(rec.date).slice(0, 10) : formatDateCell(values[i][1]);
+        const litre = rec.litre !== undefined ? parseFloat(rec.litre) : Number(values[i][2]);
+        const hasFat = rec.fat !== '' && rec.fat !== null && rec.fat !== undefined && !isNaN(parseFloat(rec.fat));
+        const fat = rec.fat === null || rec.fat === '' ? null : (hasFat ? parseFloat(rec.fat) : null);
+        const shift = rec.shift !== undefined ? String(rec.shift || '').trim() : String(values[i][5] || '').trim();
+        sheet.getRange(rowNum, 2).setNumberFormat('@').setValue(date);
+        sheet.getRange(rowNum, 3).setValue(litre);
+        sheet.getRange(rowNum, 4).setValue(fat === null ? '' : fat);
+        sheet.getRange(rowNum, 6).setValue(shift);
+        return ContentService.createTextOutput(JSON.stringify({ ok: true, record: { id: idToUpdate, date, litre, fat, shift } }))
           .setMimeType(ContentService.MimeType.JSON);
       }
     }
