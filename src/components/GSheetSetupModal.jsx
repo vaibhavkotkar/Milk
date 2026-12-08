@@ -184,7 +184,7 @@ export default function GSheetSetupModal({
   }
 
   async function handleClearDemo() {
-    if (!window.confirm('Clear all locally stored sample/demo records?')) return;
+    if (!window.confirm('Clear all locally stored records?')) return;
     clearLocalRecords();
     setStatus({ type: 'success', text: 'Local records cleared.' });
     await onRefreshData();
@@ -287,7 +287,7 @@ export default function GSheetSetupModal({
               localCount > 0 && (
                 <button type="button" className="btn btn-secondary" onClick={handleClearDemo}>
                   <Trash2 size={16} />
-                  <span>Clear Sample Data</span>
+                  <span>Clear Local Records</span>
                 </button>
               )
             )}

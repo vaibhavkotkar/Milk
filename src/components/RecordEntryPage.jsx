@@ -157,7 +157,7 @@ export default function RecordEntryPage({
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
             <Sparkles size={17} />
             <span>
-              Currently saving in <strong>Local Browser Mode</strong> with sample data. Connect your Google Sheet anytime to store records directly in G-Sheet.
+              Currently saving in <strong>Local Browser Mode</strong>. Connect your Google Sheet anytime to store records directly in G-Sheet.
             </span>
           </div>
           <button type="button" className="btn btn-primary btn-sm" onClick={onOpenSetup}>

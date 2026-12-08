@@ -19,7 +19,7 @@ A mobile-friendly React dashboard to record daily milk deliveries to the dairy a
 
 3. **Google Sheets (G-Sheet) Storage**
    - Connects directly to your Google Sheet using a free Google Apps Script Web App (`google-apps-script/Code.gs`).
-   - Works out-of-the-box in Local Browser Mode with sample data until you connect your Google Sheet via **Connect G-Sheet**.
+   - Works out-of-the-box in Local Browser Mode until you connect your Google Sheet via **Connect G-Sheet**.
 
 ## Local Development
 
