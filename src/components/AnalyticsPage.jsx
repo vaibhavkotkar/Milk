@@ -7,7 +7,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Cell,
+  Legend,
 } from 'recharts';
 import {
   BarChart3,
@@ -181,6 +181,12 @@ export default function AnalyticsPage({
   const totals = useMemo(() => {
     const count = filteredRecords.length;
     const totalLitres = filteredRecords.reduce((s, r) => s + Number(r.litre || 0), 0);
+    const morningLitres = filteredRecords
+      .filter((r) => r.shift === 'Morning')
+      .reduce((s, r) => s + Number(r.litre || 0), 0);
+    const eveningLitres = filteredRecords
+      .filter((r) => r.shift === 'Evening')
+      .reduce((s, r) => s + Number(r.litre || 0), 0);
     const weightedFat = filteredRecords.reduce(
       (s, r) => s + Number(r.litre || 0) * Number(r.fat || 0),
       0
@@ -191,6 +197,8 @@ export default function AnalyticsPage({
     return {
       count,
       totalLitres,
+      morningLitres,
+      eveningLitres,
       avgFat,
       avgLitrePerEntry,
     };
@@ -208,6 +216,7 @@ export default function AnalyticsPage({
           totalLitres: 0,
           morningLitres: 0,
           eveningLitres: 0,
+          otherLitres: 0,
           weightedFatSum: 0,
           count: 0,
         });
@@ -218,6 +227,7 @@ export default function AnalyticsPage({
       bucket.totalLitres += l;
       if (r.shift === 'Morning') bucket.morningLitres += l;
       else if (r.shift === 'Evening') bucket.eveningLitres += l;
+      else bucket.otherLitres += l;
       bucket.weightedFatSum += l * f;
       bucket.count += 1;
     });
@@ -230,6 +240,7 @@ export default function AnalyticsPage({
         totalLitres: Number(item.totalLitres.toFixed(2)),
         morningLitres: Number(item.morningLitres.toFixed(2)),
         eveningLitres: Number(item.eveningLitres.toFixed(2)),
+        otherLitres: Number(item.otherLitres.toFixed(2)),
         avgFat:
           item.totalLitres > 0
             ? Number((item.weightedFatSum / item.totalLitres).toFixed(2))
@@ -237,6 +248,11 @@ export default function AnalyticsPage({
         count: item.count,
       }));
   }, [filteredRecords]);
+
+  const hasUnspecifiedShift = useMemo(
+    () => monthlyChartData.some((m) => m.otherLitres > 0),
+    [monthlyChartData]
+  );
 
   function toggleSort(field) {
     if (sortField === field) {
@@ -258,7 +274,7 @@ export default function AnalyticsPage({
   }
 
   function handleExportCsv() {
-    const headers = ['Date', 'Shift', 'Litre', 'Fat (%)'];
+    const headers = ['Date', 'Delivery Shift', 'Litre', 'Fat (%)'];
     const rows = sortedRecords.map((r) => [
       r.date,
       r.shift || '-',
@@ -382,7 +398,9 @@ export default function AnalyticsPage({
           <span className="kpi-value tabular-nums">
             {totals.totalLitres.toFixed(2)} L
           </span>
-          <span className="kpi-sub">For selected date filter</span>
+          <span className="kpi-sub tabular-nums">
+            Morning {totals.morningLitres.toFixed(2)} L &bull; Evening {totals.eveningLitres.toFixed(2)} L
+          </span>
         </div>
 
         <div className="kpi-card">
@@ -428,7 +446,7 @@ export default function AnalyticsPage({
               <span>Monthly Milk Delivered (Litres)</span>
             </h3>
             <p className="card-subtitle">
-              Total litres delivered per month across the filtered date range
+              Monthly litres split by Morning &amp; Evening Delivery Shift across the filtered range
             </p>
           </div>
         </div>
@@ -458,14 +476,37 @@ export default function AnalyticsPage({
                   unit=" L"
                 />
                 <Tooltip content={<CustomBarTooltip />} cursor={{ fill: 'var(--chart-cursor)' }} />
-                <Bar dataKey="totalLitres" radius={[8, 8, 0, 0]} maxBarSize={64}>
-                  {monthlyChartData.map((entry, idx) => (
-                    <Cell
-                      key={entry.ym}
-                      fill={idx === monthlyChartData.length - 1 ? '#0284c7' : '#38bdf8'}
-                    />
-                  ))}
-                </Bar>
+                <Legend wrapperStyle={{ fontSize: '0.82rem', paddingTop: '6px' }} />
+                {shiftFilter !== 'Evening' && (
+                  <Bar
+                    dataKey="morningLitres"
+                    name="Morning"
+                    stackId="milk"
+                    fill="#f59e0b"
+                    radius={shiftFilter === 'Morning' ? [8, 8, 0, 0] : [0, 0, 0, 0]}
+                    maxBarSize={64}
+                  />
+                )}
+                {shiftFilter !== 'Morning' && (
+                  <Bar
+                    dataKey="eveningLitres"
+                    name="Evening"
+                    stackId="milk"
+                    fill="#6366f1"
+                    radius={hasUnspecifiedShift ? [0, 0, 0, 0] : [8, 8, 0, 0]}
+                    maxBarSize={64}
+                  />
+                )}
+                {hasUnspecifiedShift && (
+                  <Bar
+                    dataKey="otherLitres"
+                    name="Other"
+                    stackId="milk"
+                    fill="#38bdf8"
+                    radius={[8, 8, 0, 0]}
+                    maxBarSize={64}
+                  />
+                )}
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -508,7 +549,7 @@ export default function AnalyticsPage({
                     className="th-sort-btn"
                     onClick={() => toggleSort('shift')}
                   >
-                    <span>Shift</span>
+                    <span>Delivery Shift</span>
                     <ArrowUpDown size={13} />
                   </button>
                 </th>
@@ -622,7 +663,7 @@ export default function AnalyticsPage({
             <div className="quick-chips">
               {[
                 { id: 'date', label: 'Date' },
-                { id: 'shift', label: 'Shift' },
+                { id: 'shift', label: 'Delivery Shift' },
                 { id: 'litre', label: 'Litre' },
                 { id: 'fat', label: 'Fat %' },
               ].map((s) => (
