@@ -8,7 +8,6 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
-  Cell,
 } from 'recharts';
 import {
   BarChart3,
@@ -21,8 +20,6 @@ import {
   PlusCircle,
   Sun,
   Moon,
-  X,
-  Filter,
 } from 'lucide-react';
 
 function toISODate(d) {
@@ -102,36 +99,9 @@ export default function AnalyticsPage({
   const [toDate, setToDate] = useState('');
   const [activePreset, setActivePreset] = useState('all');
   const [shiftFilter, setShiftFilter] = useState('all');
-  const [selectedMonth, setSelectedMonth] = useState('');
-  const [selectedDate, setSelectedDate] = useState('');
   const [sortField, setSortField] = useState('date');
   const [sortDir, setSortDir] = useState('desc');
   const [deletingId, setDeletingId] = useState(null);
-
-  function toggleShiftFilter(targetShift) {
-    setShiftFilter((prev) => (prev === targetShift ? 'all' : targetShift));
-  }
-
-  function toggleMonthFilter(ym) {
-    if (!ym) return;
-    setSelectedDate('');
-    setSelectedMonth((prev) => (prev === ym ? '' : ym));
-  }
-
-  function toggleDateFilter(dateStr) {
-    if (!dateStr) return;
-    setSelectedMonth('');
-    setSelectedDate((prev) => (prev === dateStr ? '' : dateStr));
-  }
-
-  function clearAllFilters() {
-    setFromDate('');
-    setToDate('');
-    setActivePreset('all');
-    setShiftFilter('all');
-    setSelectedMonth('');
-    setSelectedDate('');
-  }
 
   function applyPreset(preset) {
     const now = new Date();
@@ -180,8 +150,7 @@ export default function AnalyticsPage({
     else setToDate(value);
   }
 
-  // Records feeding the Monthly Bar Chart (filtered by date range + shift, keeping all months visible for cross-filter highlighting)
-  const chartSourceRecords = useMemo(() => {
+  const filteredRecords = useMemo(() => {
     return records.filter((r) => {
       if (fromDate && r.date < fromDate) return false;
       if (toDate && r.date > toDate) return false;
@@ -189,15 +158,6 @@ export default function AnalyticsPage({
       return true;
     });
   }, [records, fromDate, toDate, shiftFilter]);
-
-  // Records feeding KPI cards, Table, Mobile Cards, and TOTAL row (all active cross-filters applied)
-  const filteredRecords = useMemo(() => {
-    return chartSourceRecords.filter((r) => {
-      if (selectedMonth && !r.date.startsWith(selectedMonth)) return false;
-      if (selectedDate && r.date !== selectedDate) return false;
-      return true;
-    });
-  }, [chartSourceRecords, selectedMonth, selectedDate]);
 
   const sortedRecords = useMemo(() => {
     const list = [...filteredRecords];
@@ -245,7 +205,7 @@ export default function AnalyticsPage({
 
   const monthlyChartData = useMemo(() => {
     const map = new Map();
-    chartSourceRecords.forEach((r) => {
+    filteredRecords.forEach((r) => {
       if (!r.date || r.date.length < 7) return;
       const ym = r.date.slice(0, 7);
       if (!map.has(ym)) {
@@ -286,7 +246,7 @@ export default function AnalyticsPage({
             : 0,
         count: item.count,
       }));
-  }, [chartSourceRecords]);
+  }, [filteredRecords]);
 
   const hasUnspecifiedShift = useMemo(
     () => monthlyChartData.some((m) => m.otherLitres > 0),
@@ -302,40 +262,21 @@ export default function AnalyticsPage({
     }
   }
 
-  const activeHighlightedMonth = selectedMonth || (selectedDate ? selectedDate.slice(0, 7) : '');
-  const hasAnyCrossFilter = Boolean(
-    fromDate || toDate || shiftFilter !== 'all' || selectedMonth || selectedDate
-  );
-
   function renderShiftCell(row) {
     if (row.shift === 'Morning') {
       return (
-        <button
-          type="button"
-          className={`badge badge-amber cross-filter-badge ${
-            shiftFilter === 'Morning' ? 'is-filtered' : ''
-          }`}
-          title="Click to cross-filter by Morning shift"
-          onClick={() => toggleShiftFilter('Morning')}
-        >
+        <span className="badge badge-amber" style={{ gap: '0.3rem' }}>
           <Sun size={12} />
           <span>Morning</span>
-        </button>
+        </span>
       );
     }
     if (row.shift === 'Evening') {
       return (
-        <button
-          type="button"
-          className={`badge badge-indigo cross-filter-badge ${
-            shiftFilter === 'Evening' ? 'is-filtered' : ''
-          }`}
-          title="Click to cross-filter by Evening shift"
-          onClick={() => toggleShiftFilter('Evening')}
-        >
+        <span className="badge badge-indigo" style={{ gap: '0.3rem' }}>
           <Moon size={12} />
           <span>Evening</span>
-        </button>
+        </span>
       );
     }
     return <span style={{ color: 'var(--text-light)' }}>—</span>;
@@ -466,65 +407,6 @@ export default function AnalyticsPage({
         </div>
       </section>
 
-      {/* Active Cross-Filters Bar */}
-      {hasAnyCrossFilter && (
-        <div className="cross-filter-bar" role="status" aria-live="polite">
-          <span className="cross-filter-label">
-            <Filter size={14} />
-            <span>Active Filters:</span>
-          </span>
-          <div className="quick-chips">
-            {(fromDate || toDate) && (
-              <button
-                type="button"
-                className="chip-btn active"
-                onClick={() => {
-                  setFromDate('');
-                  setToDate('');
-                  setActivePreset('all');
-                }}
-              >
-                Range: {fromDate || 'Start'} → {toDate || 'Latest'} <X size={12} style={{ marginLeft: 4, verticalAlign: 'middle' }} />
-              </button>
-            )}
-            {selectedMonth && (
-              <button
-                type="button"
-                className="chip-btn active"
-                onClick={() => setSelectedMonth('')}
-              >
-                Month: {formatMonthLabel(selectedMonth)} <X size={12} style={{ marginLeft: 4, verticalAlign: 'middle' }} />
-              </button>
-            )}
-            {selectedDate && (
-              <button
-                type="button"
-                className="chip-btn active"
-                onClick={() => setSelectedDate('')}
-              >
-                Date: {formatTableDate(selectedDate).date} <X size={12} style={{ marginLeft: 4, verticalAlign: 'middle' }} />
-              </button>
-            )}
-            {shiftFilter !== 'all' && (
-              <button
-                type="button"
-                className="chip-btn active"
-                onClick={() => setShiftFilter('all')}
-              >
-                Shift: {shiftFilter} <X size={12} style={{ marginLeft: 4, verticalAlign: 'middle' }} />
-              </button>
-            )}
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={clearAllFilters}
-            >
-              Clear All
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* KPI Strip */}
       <div className="kpi-grid">
         <div className="kpi-card">
@@ -535,24 +417,9 @@ export default function AnalyticsPage({
           <span className="kpi-value tabular-nums">
             {totals.totalLitres.toFixed(2)} L
           </span>
-          <div className="kpi-shift-pills tabular-nums">
-            <button
-              type="button"
-              className={`kpi-shift-pill morning ${shiftFilter === 'Morning' ? 'active' : ''}`}
-              title="Click to cross-filter Morning shift"
-              onClick={() => toggleShiftFilter('Morning')}
-            >
-              Morning {totals.morningLitres.toFixed(2)} L
-            </button>
-            <button
-              type="button"
-              className={`kpi-shift-pill evening ${shiftFilter === 'Evening' ? 'active' : ''}`}
-              title="Click to cross-filter Evening shift"
-              onClick={() => toggleShiftFilter('Evening')}
-            >
-              Evening {totals.eveningLitres.toFixed(2)} L
-            </button>
-          </div>
+          <span className="kpi-sub tabular-nums">
+            Morning {totals.morningLitres.toFixed(2)} L &bull; Evening {totals.eveningLitres.toFixed(2)} L
+          </span>
         </div>
 
         <div className="kpi-card">
@@ -587,19 +454,9 @@ export default function AnalyticsPage({
               <span>Monthly Milk Delivered (Litres)</span>
             </h3>
             <p className="card-subtitle">
-              Click any month bar or Morning/Evening legend to cross-filter KPIs and table
+              Monthly litres split by Morning &amp; Evening Delivery Shift across the filtered range
             </p>
           </div>
-          {selectedMonth && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setSelectedMonth('')}
-            >
-              <X size={14} />
-              <span>{formatMonthLabel(selectedMonth)}</span>
-            </button>
-          )}
         </div>
 
         {monthlyChartData.length === 0 ? (
@@ -612,7 +469,6 @@ export default function AnalyticsPage({
               <BarChart
                 data={monthlyChartData}
                 margin={{ top: 12, right: 20, left: 0, bottom: 8 }}
-                style={{ cursor: 'pointer' }}
               >
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--chart-grid)" />
                 <XAxis
@@ -628,14 +484,7 @@ export default function AnalyticsPage({
                   unit=" L"
                 />
                 <Tooltip content={<CustomBarTooltip />} cursor={{ fill: 'var(--chart-cursor)' }} />
-                <Legend
-                  wrapperStyle={{ fontSize: '0.82rem', paddingTop: '6px', cursor: 'pointer' }}
-                  onClick={(entry) => {
-                    if (entry?.value === 'Morning' || entry?.value === 'Evening') {
-                      toggleShiftFilter(entry.value);
-                    }
-                  }}
-                />
+                <Legend wrapperStyle={{ fontSize: '0.82rem', paddingTop: '6px' }} />
                 {shiftFilter !== 'Evening' && (
                   <Bar
                     dataKey="morningLitres"
@@ -644,18 +493,7 @@ export default function AnalyticsPage({
                     fill="#f59e0b"
                     radius={shiftFilter === 'Morning' ? [8, 8, 0, 0] : [0, 0, 0, 0]}
                     maxBarSize={64}
-                    onClick={(data) => toggleMonthFilter(data?.ym)}
-                  >
-                    {monthlyChartData.map((entry) => (
-                      <Cell
-                        key={`m-${entry.ym}`}
-                        fill="#f59e0b"
-                        fillOpacity={
-                          !activeHighlightedMonth || activeHighlightedMonth === entry.ym ? 1 : 0.28
-                        }
-                      />
-                    ))}
-                  </Bar>
+                  />
                 )}
                 {shiftFilter !== 'Morning' && (
                   <Bar
@@ -665,18 +503,7 @@ export default function AnalyticsPage({
                     fill="#6366f1"
                     radius={hasUnspecifiedShift ? [0, 0, 0, 0] : [8, 8, 0, 0]}
                     maxBarSize={64}
-                    onClick={(data) => toggleMonthFilter(data?.ym)}
-                  >
-                    {monthlyChartData.map((entry) => (
-                      <Cell
-                        key={`e-${entry.ym}`}
-                        fill="#6366f1"
-                        fillOpacity={
-                          !activeHighlightedMonth || activeHighlightedMonth === entry.ym ? 1 : 0.28
-                        }
-                      />
-                    ))}
-                  </Bar>
+                  />
                 )}
                 {hasUnspecifiedShift && (
                   <Bar
@@ -686,18 +513,7 @@ export default function AnalyticsPage({
                     fill="#38bdf8"
                     radius={[8, 8, 0, 0]}
                     maxBarSize={64}
-                    onClick={(data) => toggleMonthFilter(data?.ym)}
-                  >
-                    {monthlyChartData.map((entry) => (
-                      <Cell
-                        key={`o-${entry.ym}`}
-                        fill="#38bdf8"
-                        fillOpacity={
-                          !activeHighlightedMonth || activeHighlightedMonth === entry.ym ? 1 : 0.28
-                        }
-                      />
-                    ))}
-                  </Bar>
+                  />
                 )}
               </BarChart>
             </ResponsiveContainer>
@@ -786,18 +602,7 @@ export default function AnalyticsPage({
                       <td className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
                         {idx + 1}
                       </td>
-                      <td style={{ fontWeight: 600 }}>
-                        <button
-                          type="button"
-                          className={`table-date-btn ${
-                            selectedDate === row.date ? 'active' : ''
-                          }`}
-                          title="Click to cross-filter by this date"
-                          onClick={() => toggleDateFilter(row.date)}
-                        >
-                          {formatted.date}
-                        </button>
-                      </td>
+                      <td style={{ fontWeight: 600 }}>{formatted.date}</td>
                       <td style={{ color: 'var(--text-muted)' }}>{formatted.weekday}</td>
                       <td>{renderShiftCell(row)}</td>
                       <td className="text-right tabular-nums" style={{ fontWeight: 700 }}>
@@ -880,15 +685,7 @@ export default function AnalyticsPage({
                   <div key={row.id} className="mobile-record-card">
                     <div className="mobile-record-top">
                       <div>
-                        <button
-                          type="button"
-                          className={`table-date-btn ${
-                            selectedDate === row.date ? 'active' : ''
-                          }`}
-                          onClick={() => toggleDateFilter(row.date)}
-                        >
-                          <span className="recent-date">{formatted.date}</span>
-                        </button>
+                        <div className="recent-date">{formatted.date}</div>
                         <div className="recent-day">{formatted.weekday}</div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
