@@ -171,8 +171,10 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
+  overflow-x: hidden;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-page);
   color: var(--text-main);
@@ -989,6 +991,74 @@ body {
   color: var(--text-muted);
 }
 
+.filter-chips-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.chart-container {
+  width: 100%;
+  height: 310px;
+}
+
+.mobile-records-view {
+  display: none;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.mobile-sort-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.mobile-record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.mobile-record-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.mobile-record-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mobile-record-metrics {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.mobile-total-card {
+  background: var(--bg-tfoot);
+  border: 2px solid var(--border-tfoot);
+  color: var(--text-tfoot);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.05rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .spin {
   animation: spin 1s linear infinite;
 }
@@ -1002,25 +1072,47 @@ body {
   }
 }
 
-/* Mobile-friendly adjustments for family phones */
-@media (max-width: 640px) {
-  .navbar-inner {
-    padding: 0.75rem 0.9rem;
-    gap: 0.75rem;
-  }
-
+/* Tablet & Mobile Adaptive Navigation (Bottom App Bar on <= 768px) */
+@media (max-width: 768px) {
   .nav-tabs {
-    order: 3;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
     width: 100%;
+    border-radius: 0;
+    border: none;
+    border-top: 1px solid var(--nav-border);
+    background: var(--bg-navbar);
+    padding: 0.45rem 0.75rem calc(0.45rem + env(safe-area-inset-bottom));
     display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.12);
   }
 
   .nav-tab {
     justify-content: center;
     padding: 0.6rem 0.5rem;
     font-size: 0.84rem;
-    min-height: 42px;
+    min-height: 44px;
+  }
+
+  .main-content {
+    padding: 1rem 0.9rem 5.75rem;
+  }
+
+  .desktop-only-cta {
+    display: none;
+  }
+}
+
+/* Mobile-specific layout & touch ergonomics */
+@media (max-width: 640px) {
+  .navbar-inner {
+    padding: 0.75rem 0.9rem;
+    gap: 0.65rem;
   }
 
   .nav-actions {
@@ -1043,10 +1135,6 @@ body {
     font-size: 0.76rem;
   }
 
-  .main-content {
-    padding: 1rem 0.85rem 2.5rem;
-  }
-
   .page-title {
     font-size: 1.28rem;
   }
@@ -1056,9 +1144,26 @@ body {
     border-radius: 14px;
   }
 
-  .input-control,
+  .input-control {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
   .btn {
     min-height: 44px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  .kpi-card {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .kpi-value {
+    font-size: 1.25rem;
   }
 
   .filter-bar {
@@ -1067,21 +1172,40 @@ body {
 
   .filter-dates {
     width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
   }
 
-  .filter-field {
-    flex: 1 1 130px;
+  .filter-dates > div:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 0 !important;
   }
 
-  .table-wrap {
-    -webkit-overflow-scrolling: touch;
+  .filter-chips-col {
+    width: 100%;
+    align-items: flex-start;
   }
 
-  .data-table thead th,
-  .data-table tbody td,
-  .data-table tfoot td {
-    padding: 0.68rem 0.65rem;
-    font-size: 0.84rem;
+  .chart-container {
+    height: 245px;
+  }
+
+  .desktop-table-view {
+    display: none;
+  }
+
+  .mobile-records-view {
+    display: flex;
+  }
+}
+
+@media (max-width: 400px) {
+  .status-pill span:not(.status-dot) {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
