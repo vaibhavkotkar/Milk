@@ -1,0 +1,148 @@
+/**
+ * Google Apps Script for DairyFlow — Daily Milk Delivery Dashboard
+ * Connected Spreadsheet ID: 1pvLVjSaDPPhUHw5Fu0oTk8JC9DUOE8-KwZgYwoaK4tY
+ *
+ * Setup Instructions:
+ * 1. Open your Google Sheet:
+ *    https://docs.google.com/spreadsheets/d/1pvLVjSaDPPhUHw5Fu0oTk8JC9DUOE8-KwZgYwoaK4tY/edit?gid=0#gid=0
+ * 2. Go to Extensions -> Apps Script.
+ * 3. Delete any existing code in Code.gs and paste this entire script.
+ * 4. Click Deploy -> New deployment.
+ * 5. Select type: "Web app".
+ * 6. Execute as: "Me".
+ * 7. Who has access: "Anyone".
+ * 8. Click Deploy, authorize permissions, and copy the Web App URL (ends with /exec).
+ * 9. Paste that Web App URL into the DairyFlow "Connect G-Sheet" modal (or VITE_GSHEET_WEBAPP_URL in .env).
+ */
+
+const SPREADSHEET_ID = '1pvLVjSaDPPhUHw5Fu0oTk8JC9DUOE8-KwZgYwoaK4tY';
+const SHEET_NAME = 'MilkRecords';
+
+function getOrCreateSheet() {
+  const ss = SPREADSHEET_ID
+    ? SpreadsheetApp.openById(SPREADSHEET_ID)
+    : SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['id', 'date', 'litre', 'fat', 'createdAt']);
+    sheet.getRange(1, 1, 1, 5).setFontWeight('bold');
+  }
+  return sheet;
+}
+
+function formatDateCell(val) {
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  const str = String(val || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    return str.slice(0, 10);
+  }
+  return str;
+}
+
+function doGet() {
+  try {
+    const sheet = getOrCreateSheet();
+    const values = sheet.getDataRange().getValues();
+    const records = [];
+
+    for (let i = 1; i < values.length; i++) {
+      const row = values[i];
+      if (!row[1] && !row[2]) continue;
+      records.push({
+        id: String(row[0] || 'row-' + (i + 1)),
+        date: formatDateCell(row[1]),
+        litre: Number(row[2]) || 0,
+        fat: Number(row[3]) || 0,
+        createdAt: row[4] ? String(row[4]) : '',
+      });
+    }
+
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: true, records })
+    ).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: false, error: err.message })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  try {
+    const payload = JSON.parse(e.postData.contents || '{}');
+    const action = payload.action || 'add';
+    const sheet = getOrCreateSheet();
+
+    if (action === 'add') {
+      const record = payload.record || payload;
+      const id = record.id || Utilities.getUuid();
+      const date = String(record.date || '').slice(0, 10);
+      const litre = parseFloat(record.litre);
+      const fat = parseFloat(record.fat);
+      const createdAt = record.createdAt || new Date().toISOString();
+
+      if (!date || isNaN(litre) || isNaN(fat)) {
+        throw new Error('Invalid record: date, litre, and fat are required.');
+      }
+
+      sheet.appendRow([id, date, litre, fat, createdAt]);
+      const lastRow = sheet.getLastRow();
+      sheet.getRange(lastRow, 2).setNumberFormat('@').setValue(date);
+
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          ok: true,
+          record: { id, date, litre, fat, createdAt },
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'bulkAdd') {
+      const items = Array.isArray(payload.records) ? payload.records : [];
+      const added = [];
+      items.forEach((item) => {
+        const id = item.id || Utilities.getUuid();
+        const date = String(item.date || '').slice(0, 10);
+        const litre = parseFloat(item.litre);
+        const fat = parseFloat(item.fat);
+        const createdAt = item.createdAt || new Date().toISOString();
+        if (date && !isNaN(litre) && !isNaN(fat)) {
+          sheet.appendRow([id, date, litre, fat, createdAt]);
+          const lastRow = sheet.getLastRow();
+          sheet.getRange(lastRow, 2).setNumberFormat('@').setValue(date);
+          added.push({ id, date, litre, fat, createdAt });
+        }
+      });
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, count: added.length })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'delete') {
+      const idToDelete = String(payload.id || '');
+      const values = sheet.getDataRange().getValues();
+      for (let i = values.length - 1; i >= 1; i--) {
+        if (String(values[i][0]) === idToDelete) {
+          sheet.deleteRow(i + 1);
+          return ContentService.createTextOutput(
+            JSON.stringify({ ok: true, deletedId: idToDelete })
+          ).setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: false, error: 'Record not found' })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    throw new Error('Unknown action: ' + action);
+  } catch (err) {
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: false, error: err.message })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+}
