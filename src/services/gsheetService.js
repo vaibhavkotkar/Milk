@@ -1,6 +1,7 @@
 const STORAGE_KEY_RECORDS = 'dairyflow_milk_records_v1';
 const STORAGE_KEY_URL = 'dairyflow_gsheet_webapp_url_v1';
 const STORAGE_KEY_SHIFT_CACHE = 'dairyflow_shift_cache_v1';
+const STORAGE_KEY_GSHEET_CACHE = 'dairyflow_gsheet_cache_v1';
 
 const DEFAULT_ENV_URL = import.meta.env.VITE_GSHEET_WEBAPP_URL || '';
 export const DEFAULT_SPREADSHEET_URL =
@@ -106,6 +107,41 @@ function normalizeRecord(r, shiftCache = getShiftCache()) {
   };
 }
 
+export function getCachedSheetRecords() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_GSHEET_CACHE);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const shiftCache = getShiftCache();
+    return parsed.map((r) => normalizeRecord(r, shiftCache));
+  } catch {
+    return [];
+  }
+}
+
+export function saveCachedSheetRecords(records) {
+  try {
+    localStorage.setItem(STORAGE_KEY_GSHEET_CACHE, JSON.stringify(records));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function buildRecord({ id, date, shift, litre, fat, createdAt }) {
+  const selectedShift = normalizeShift(shift) || 'Morning';
+  const rec = normalizeRecord({
+    id: id || (crypto.randomUUID ? crypto.randomUUID() : `rec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),
+    date,
+    shift: selectedShift,
+    litre,
+    fat,
+    createdAt: createdAt || new Date().toISOString(),
+  });
+  cacheRecordShift(rec.id, selectedShift);
+  return rec;
+}
+
 export async function fetchMilkRecords() {
   const shiftCache = getShiftCache();
   const url = getSheetWebAppUrl();
@@ -126,19 +162,13 @@ export async function fetchMilkRecords() {
   }
 
   const records = (data.records || []).map((r) => normalizeRecord(r, shiftCache));
+  saveCachedSheetRecords(records);
   return { source: 'gsheet', records };
 }
 
-export async function addMilkRecord({ date, shift, litre, fat }) {
-  const selectedShift = normalizeShift(shift) || 'Morning';
-  const newRecord = normalizeRecord({
-    id: crypto.randomUUID ? crypto.randomUUID() : `rec-${Date.now()}`,
-    date,
-    shift: selectedShift,
-    litre,
-    fat,
-    createdAt: new Date().toISOString(),
-  });
+export async function addMilkRecord(input) {
+  const newRecord = input?.id ? normalizeRecord(input) : buildRecord(input);
+  const selectedShift = newRecord.shift || 'Morning';
 
   cacheRecordShift(newRecord.id, selectedShift);
 
