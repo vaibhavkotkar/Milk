@@ -444,20 +444,20 @@ export default function AnalyticsPage({
                 data={monthlyChartData}
                 margin={{ top: 12, right: 20, left: 0, bottom: 8 }}
               >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--chart-grid)" />
                 <XAxis
                   dataKey="label"
-                  tick={{ fill: '#475569', fontSize: 12, fontWeight: 600 }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fill: 'var(--chart-tick)', fontSize: 12, fontWeight: 600 }}
+                  axisLine={{ stroke: 'var(--border)' }}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fill: '#64748b', fontSize: 12 }}
+                  tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
                   unit=" L"
                 />
-                <Tooltip content={<CustomBarTooltip />} cursor={{ fill: '#f1f5f9' }} />
+                <Tooltip content={<CustomBarTooltip />} cursor={{ fill: 'var(--chart-cursor)' }} />
                 <Bar dataKey="totalLitres" radius={[8, 8, 0, 0]} maxBarSize={64}>
                   {monthlyChartData.map((entry, idx) => (
                     <Cell

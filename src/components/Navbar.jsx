@@ -1,10 +1,22 @@
 import React from 'react';
-import { Milk, PlusCircle, BarChart3, Sheet, RefreshCw, ExternalLink } from 'lucide-react';
+import {
+  Milk,
+  PlusCircle,
+  BarChart3,
+  Sheet,
+  RefreshCw,
+  ExternalLink,
+  Sun,
+  Moon,
+  Contrast,
+} from 'lucide-react';
 import { DEFAULT_SPREADSHEET_URL } from '../services/gsheetService';
 
 export default function Navbar({
   activePage,
   onChangePage,
+  theme,
+  onChangeTheme,
   isConnected,
   isRefreshing,
   onRefresh,
@@ -43,6 +55,36 @@ export default function Navbar({
         </nav>
 
         <div className="nav-actions">
+          <div className="theme-switcher" role="group" aria-label="Theme mode">
+            <button
+              type="button"
+              className={`theme-btn ${theme === 'bright' ? 'active' : ''}`}
+              onClick={() => onChangeTheme('bright')}
+              title="Bright theme"
+            >
+              <Sun size={14} />
+              <span>Bright</span>
+            </button>
+            <button
+              type="button"
+              className={`theme-btn ${theme === 'mix' ? 'active' : ''}`}
+              onClick={() => onChangeTheme('mix')}
+              title="Mix theme (Dark header & bright cards)"
+            >
+              <Contrast size={14} />
+              <span>Mix</span>
+            </button>
+            <button
+              type="button"
+              className={`theme-btn ${theme === 'dark' ? 'active' : ''}`}
+              onClick={() => onChangeTheme('dark')}
+              title="Dark theme"
+            >
+              <Moon size={14} />
+              <span>Dark</span>
+            </button>
+          </div>
+
           <a
             href={DEFAULT_SPREADSHEET_URL}
             target="_blank"

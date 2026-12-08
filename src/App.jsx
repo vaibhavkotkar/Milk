@@ -10,13 +10,28 @@ import {
   getSheetWebAppUrl,
 } from './services/gsheetService';
 
+const THEME_STORAGE_KEY = 'dairyflow_theme_v1';
+
 export default function App() {
   const [activePage, setActivePage] = useState('entry');
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'dark' || saved === 'mix' || saved === 'bright' ? saved : 'bright';
+  });
   const [records, setRecords] = useState([]);
   const [isConnected, setIsConnected] = useState(() => Boolean(getSheetWebAppUrl()));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [setupOpen, setSetupOpen] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'bright' ? '#0284c7' : '#0f172a');
+    }
+  }, [theme]);
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
@@ -51,6 +66,8 @@ export default function App() {
       <Navbar
         activePage={activePage}
         onChangePage={setActivePage}
+        theme={theme}
+        onChangeTheme={setTheme}
         isConnected={isConnected}
         isRefreshing={loading}
         onRefresh={loadRecords}
