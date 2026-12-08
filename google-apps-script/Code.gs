@@ -128,6 +128,23 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (action === 'update') {
+      const idToUpdate = String(payload.id || '');
+      const newShift = String(payload.shift || '').trim();
+      const values = sheet.getDataRange().getValues();
+      for (let i = 1; i < values.length; i++) {
+        if (String(values[i][0]) === idToUpdate) {
+          sheet.getRange(i + 1, 6).setValue(newShift);
+          return ContentService.createTextOutput(
+            JSON.stringify({ ok: true, id: idToUpdate, shift: newShift })
+          ).setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: false, error: 'Record not found' })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (action === 'delete') {
       const idToDelete = String(payload.id || '');
       const values = sheet.getDataRange().getValues();

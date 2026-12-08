@@ -8,6 +8,7 @@ import {
   deleteMilkRecord,
   fetchMilkRecords,
   getSheetWebAppUrl,
+  updateMilkRecordShift,
 } from './services/gsheetService';
 
 const THEME_STORAGE_KEY = 'dairyflow_theme_v1';
@@ -56,6 +57,13 @@ export default function App() {
     setRecords((prev) => [...prev, res.record]);
   }
 
+  async function handleUpdateShift(id, shift) {
+    await updateMilkRecordShift(id, shift);
+    setRecords((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, shift } : r))
+    );
+  }
+
   async function handleDeleteRecord(id) {
     await deleteMilkRecord(id);
     setRecords((prev) => prev.filter((r) => r.id !== id));
@@ -92,6 +100,7 @@ export default function App() {
         ) : (
           <AnalyticsPage
             records={records}
+            onUpdateShift={handleUpdateShift}
             onDeleteRecord={handleDeleteRecord}
             onGoToEntry={() => setActivePage('entry')}
           />

@@ -129,6 +129,44 @@ export async function addMilkRecord({ date, shift, litre, fat }) {
   };
 }
 
+export async function updateMilkRecordShift(id, shift) {
+  const cleanShift = normalizeShift(shift);
+  if (!cleanShift) {
+    throw new Error('Shift must be Morning or Evening.');
+  }
+
+  const url = getSheetWebAppUrl();
+  if (!url) {
+    const current = getLocalRecords();
+    const updated = current.map((r) =>
+      r.id === id ? { ...r, shift: cleanShift } : r
+    );
+    saveLocalRecords(updated);
+    return { source: 'local', id, shift: cleanShift };
+  }
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'update', id, shift: cleanShift }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Google Sheet update failed (${res.status})`);
+  }
+  const data = await res.json();
+  if (!data.ok) {
+    if (String(data.error || '').toLowerCase().includes('action')) {
+      throw new Error(
+        'Please update Code.gs in your Google Sheet (Extensions → Apps Script) and redeploy a New version to save Delivery Shift updates.'
+      );
+    }
+    throw new Error(data.error || 'Failed to update Delivery Shift in Google Sheet');
+  }
+
+  return { source: 'gsheet', id, shift: cleanShift };
+}
+
 export async function deleteMilkRecord(id) {
   const url = getSheetWebAppUrl();
   if (!url) {
