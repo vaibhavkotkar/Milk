@@ -125,7 +125,11 @@ export async function addMilkRecord({ date, shift, litre, fat }) {
 
   return {
     source: 'gsheet',
-    record: normalizeRecord(data.record || newRecord),
+    record: normalizeRecord({
+      ...newRecord,
+      ...(data.record || {}),
+      shift: (data.record && data.record.shift) || newRecord.shift,
+    }),
   };
 }
 

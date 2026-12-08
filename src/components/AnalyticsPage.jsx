@@ -92,7 +92,6 @@ function CustomBarTooltip({ active, payload }) {
 
 export default function AnalyticsPage({
   records,
-  onUpdateShift,
   onDeleteRecord,
   onGoToEntry,
 }) {
@@ -103,8 +102,6 @@ export default function AnalyticsPage({
   const [sortField, setSortField] = useState('date');
   const [sortDir, setSortDir] = useState('desc');
   const [deletingId, setDeletingId] = useState(null);
-  const [updatingShiftId, setUpdatingShiftId] = useState(null);
-  const [tableError, setTableError] = useState('');
 
   function applyPreset(preset) {
     const now = new Date();
@@ -265,70 +262,24 @@ export default function AnalyticsPage({
     }
   }
 
-  async function handleShiftSelect(id, nextShift) {
-    setTableError('');
-    setUpdatingShiftId(id);
-    try {
-      await onUpdateShift(id, nextShift);
-    } catch (err) {
-      setTableError(err.message || 'Could not update Delivery Shift.');
-    } finally {
-      setUpdatingShiftId(null);
-    }
-  }
-
   function renderShiftCell(row) {
-    const busy = updatingShiftId === row.id;
     if (row.shift === 'Morning') {
       return (
-        <button
-          type="button"
-          className="badge badge-amber shift-badge-btn"
-          disabled={busy}
-          title="Click to switch to Evening"
-          onClick={() => handleShiftSelect(row.id, 'Evening')}
-        >
+        <span className="badge badge-amber" style={{ gap: '0.3rem' }}>
           <Sun size={12} />
-          <span>{busy ? 'Saving...' : 'Morning'}</span>
-        </button>
+          <span>Morning</span>
+        </span>
       );
     }
     if (row.shift === 'Evening') {
       return (
-        <button
-          type="button"
-          className="badge badge-indigo shift-badge-btn"
-          disabled={busy}
-          title="Click to switch to Morning"
-          onClick={() => handleShiftSelect(row.id, 'Morning')}
-        >
+        <span className="badge badge-indigo" style={{ gap: '0.3rem' }}>
           <Moon size={12} />
-          <span>{busy ? 'Saving...' : 'Evening'}</span>
-        </button>
+          <span>Evening</span>
+        </span>
       );
     }
-    return (
-      <div className="inline-shift-picker">
-        <button
-          type="button"
-          className="mini-shift-btn morning"
-          disabled={busy}
-          onClick={() => handleShiftSelect(row.id, 'Morning')}
-        >
-          <Sun size={11} />
-          <span>Morning</span>
-        </button>
-        <button
-          type="button"
-          className="mini-shift-btn evening"
-          disabled={busy}
-          onClick={() => handleShiftSelect(row.id, 'Evening')}
-        >
-          <Moon size={11} />
-          <span>Evening</span>
-        </button>
-      </div>
-    );
+    return <span style={{ color: 'var(--text-light)' }}>—</span>;
   }
 
   async function handleDelete(id) {
@@ -583,12 +534,6 @@ export default function AnalyticsPage({
             </p>
           </div>
         </div>
-
-        {tableError && (
-          <div className="alert alert-error" style={{ marginBottom: '1rem' }}>
-            <span>{tableError}</span>
-          </div>
-        )}
 
         <div className="table-wrap desktop-table-view">
           <table className="data-table">
