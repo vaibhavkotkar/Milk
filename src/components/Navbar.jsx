@@ -10,7 +10,7 @@ import {
   Contrast,
 } from 'lucide-react';
 
-export default function Navbar({
+const Navbar = React.memo(function Navbar({
   activePage,
   onChangePage,
   theme,
@@ -108,5 +108,7 @@ export default function Navbar({
       </div>
     </header>
   );
-}
+});
+
+export default Navbar;
 

@@ -46,6 +46,7 @@ function formatReadableDate(dateStr) {
 export default function RecordEntryPage({
   records,
   isConnected,
+  isSyncing,
   onAddRecord,
   onGoToAnalytics,
   onOpenSetup,
@@ -57,7 +58,6 @@ export default function RecordEntryPage({
   const [shift, setShift] = useState(() => (new Date().getHours() < 14 ? 'Morning' : 'Evening'));
   const [litre, setLitre] = useState('');
   const [fat, setFat] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
   const recentRecords = useMemo(() => {
@@ -92,7 +92,7 @@ export default function RecordEntryPage({
     };
   }, [records, today]);
 
-  async function handleSubmit(e) {
+  function handleSubmit(e) {
     e.preventDefault();
     setFeedback(null);
 
@@ -116,31 +116,23 @@ export default function RecordEntryPage({
 
     const finalFat = hasFat ? Number(parsedFat.toFixed(2)) : null;
 
-    setSubmitting(true);
-    try {
-      await onAddRecord({
-        date,
-        shift,
-        litre: Number(parsedLitre.toFixed(2)),
-        fat: finalFat,
-      });
-      setLitre('');
-      setFat('');
-      const fatLabel = finalFat !== null ? ` (${finalFat.toFixed(2)}% fat)` : '';
-      setFeedback({
-        type: 'success',
-        text: isConnected
-          ? `Saved ${parsedLitre.toFixed(2)} L${fatLabel} for ${date} (${shift}) to Google Sheet.`
-          : `Saved ${parsedLitre.toFixed(2)} L${fatLabel} for ${date} (${shift}) locally.`,
-      });
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err.message || 'Could not save milk record. Please try again.',
-      });
-    } finally {
-      setSubmitting(false);
-    }
+    // Optimistic instant save: UI clears immediately while G-Sheet syncs in background
+    onAddRecord({
+      date,
+      shift,
+      litre: Number(parsedLitre.toFixed(2)),
+      fat: finalFat,
+    });
+
+    setLitre('');
+    setFat('');
+    const fatLabel = finalFat !== null ? ` (${finalFat.toFixed(2)}% fat)` : '';
+    setFeedback({
+      type: 'success',
+      text: isConnected
+        ? `Saved ${parsedLitre.toFixed(2)} L${fatLabel} for ${date} (${shift}).`
+        : `Saved ${parsedLitre.toFixed(2)} L${fatLabel} for ${date} (${shift}) locally.`,
+    });
   }
 
   return (
@@ -317,16 +309,17 @@ export default function RecordEntryPage({
                 ) : (
                   <AlertCircle size={18} style={{ flexShrink: 0 }} />
                 )}
-                <span>{feedback.text}</span>
+                <span>
+                  {feedback.text}
+                  {feedback.type === 'success' && isConnected && isSyncing
+                    ? ' Syncing to Google Sheet...'
+                    : ''}
+                </span>
               </div>
             )}
 
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting
-                ? 'Saving Record...'
-                : isConnected
-                ? 'Save to Google Sheet'
-                : 'Save Daily Record'}
+            <button type="submit" className="btn btn-primary">
+              {isConnected ? 'Save to Google Sheet' : 'Save Daily Record'}
             </button>
           </form>
         </section>
