@@ -1,6 +1,6 @@
 # DairyFlow — Daily Milk Delivery Dashboard (React + Google Sheets)
 
-A clean 2-page React dashboard to record daily milk deliveries to the dairy and analyze monthly totals in Google Sheets.
+A mobile-friendly React dashboard to record daily milk deliveries to the dairy and analyze monthly totals in Google Sheets.
 
 ## Features
 
@@ -18,23 +18,37 @@ A clean 2-page React dashboard to record daily milk deliveries to the dairy and 
    - **CSV Export**
 
 3. **Google Sheets (G-Sheet) Storage**
-   - Connects directly to any Google Sheet using a free Google Apps Script Web App (`google-apps-script/Code.gs`).
-   - Works out-of-the-box in Local Browser Mode with sample data until you connect your Google Sheet via the **Connect G-Sheet** button in the top navbar.
+   - Connects directly to your Google Sheet using a free Google Apps Script Web App (`google-apps-script/Code.gs`).
+   - Works out-of-the-box in Local Browser Mode with sample data until you connect your Google Sheet via **Connect G-Sheet**.
 
-## Setup
+## Local Development
 
 ```bash
 npm install
 npm run dev
 ```
 
-### Connecting Your Google Sheet
+## Deploy to GitHub Pages (for Mobile & Family Access)
 
-1. Create a Google Sheet and open **Extensions → Apps Script**.
-2. Copy the code from `google-apps-script/Code.gs` and paste it into the Apps Script editor.
-3. Click **Deploy → New deployment → Web app**:
-   - **Execute as**: `Me`
-   - **Who has access**: `Anyone`
-4. Copy the Web App URL.
-5. In the dashboard, click **Connect G-Sheet**, paste the URL, and click **Test & Connect G-Sheet** (or add it to `.env` as `VITE_GSHEET_WEBAPP_URL`).
+This repository includes `.github/workflows/deploy.yml` to deploy automatically to GitHub Pages (`https://vaibhavkotkar.github.io/Milk/`).
 
+1. **Deploy the Apps Script on your Google Sheet**
+   - Open your Google Sheet and go to **Extensions → Apps Script**.
+   - Paste `google-apps-script/Code.gs` and save.
+   - Click **Deploy → New deployment → Web app** (**Execute as**: `Me`, **Who has access**: `Anyone`).
+   - Copy the generated Web App URL (`https://script.google.com/macros/s/.../exec`).
+
+2. **Add the Web App URL to GitHub**
+   - Open your GitHub repo **Settings → Secrets and variables → Actions → Variables**.
+   - Click **New repository variable**:
+     - Name: `VITE_GSHEET_WEBAPP_URL`
+     - Value: your `https://script.google.com/macros/s/.../exec` URL
+
+3. **Enable GitHub Pages**
+   - Go to **Settings → Pages** in your GitHub repo.
+   - Under **Build and deployment → Source**, choose **GitHub Actions**.
+
+4. **Push to `main`**
+   - Every push to `main` triggers the workflow and publishes your live dashboard at:
+     `https://vaibhavkotkar.github.io/Milk/`
+   - Open that URL on any family phone and tap **Add to Home Screen**.
