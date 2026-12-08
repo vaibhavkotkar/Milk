@@ -8,7 +8,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
           'charts-vendor': ['recharts'],
           'icons-vendor': ['lucide-react'],
         },
