@@ -73,11 +73,13 @@ export default function RecordEntryPage({
     const currentMonth = today.slice(0, 7);
     const monthRows = records.filter((r) => r.date.startsWith(currentMonth));
     const totalLitres = monthRows.reduce((sum, r) => sum + Number(r.litre || 0), 0);
-    const weightedFatSum = monthRows.reduce(
+    const fatRows = monthRows.filter((r) => r.fat !== null && r.fat !== undefined && Number(r.fat) > 0);
+    const fatLitres = fatRows.reduce((sum, r) => sum + Number(r.litre || 0), 0);
+    const weightedFatSum = fatRows.reduce(
       (sum, r) => sum + Number(r.litre || 0) * Number(r.fat || 0),
       0
     );
-    const avgFat = totalLitres > 0 ? weightedFatSum / totalLitres : 0;
+    const avgFat = fatLitres > 0 ? weightedFatSum / fatLitres : null;
 
     const todayRows = records.filter((r) => r.date === today);
     const todayLitres = todayRows.reduce((sum, r) => sum + Number(r.litre || 0), 0);
@@ -95,7 +97,9 @@ export default function RecordEntryPage({
     setFeedback(null);
 
     const parsedLitre = parseFloat(litre);
-    const parsedFat = parseFloat(fat);
+    const trimmedFat = String(fat || '').trim();
+    const hasFat = trimmedFat !== '';
+    const parsedFat = hasFat ? parseFloat(trimmedFat) : null;
 
     if (!date) {
       setFeedback({ type: 'error', text: 'Please select a delivery date from the calendar.' });
@@ -105,10 +109,12 @@ export default function RecordEntryPage({
       setFeedback({ type: 'error', text: 'Please enter a valid milk quantity in litres (greater than 0).' });
       return;
     }
-    if (isNaN(parsedFat) || parsedFat <= 0 || parsedFat > 20) {
-      setFeedback({ type: 'error', text: 'Please enter a valid Fat % decimal (between 0.1 and 20.0).' });
+    if (hasFat && (isNaN(parsedFat) || parsedFat <= 0 || parsedFat > 20)) {
+      setFeedback({ type: 'error', text: 'Please enter a valid Fat % decimal (between 0.1 and 20.0), or leave Fat blank.' });
       return;
     }
+
+    const finalFat = hasFat ? Number(parsedFat.toFixed(2)) : null;
 
     setSubmitting(true);
     try {
@@ -116,15 +122,16 @@ export default function RecordEntryPage({
         date,
         shift,
         litre: Number(parsedLitre.toFixed(2)),
-        fat: Number(parsedFat.toFixed(2)),
+        fat: finalFat,
       });
       setLitre('');
       setFat('');
+      const fatLabel = finalFat !== null ? ` (${finalFat.toFixed(2)}% fat)` : '';
       setFeedback({
         type: 'success',
         text: isConnected
-          ? `Saved ${parsedLitre.toFixed(2)} L (${parsedFat.toFixed(2)}% fat) for ${date} (${shift}) to Google Sheet.`
-          : `Saved ${parsedLitre.toFixed(2)} L (${parsedFat.toFixed(2)}% fat) for ${date} (${shift}) locally.`,
+          ? `Saved ${parsedLitre.toFixed(2)} L${fatLabel} for ${date} (${shift}) to Google Sheet.`
+          : `Saved ${parsedLitre.toFixed(2)} L${fatLabel} for ${date} (${shift}) locally.`,
       });
     } catch (err) {
       setFeedback({
@@ -173,7 +180,7 @@ export default function RecordEntryPage({
             <div>
               <h3 className="card-title">Add Daily Record</h3>
               <p className="card-subtitle">
-                Fields: Date (Calendar), Shift (Morning / Evening), Litre (Decimal), Fat % (Decimal)
+                Fields: Date (Calendar), Delivery Shift, Litre (Decimal), Fat % (Optional)
               </p>
             </div>
           </div>
@@ -283,7 +290,7 @@ export default function RecordEntryPage({
                     <Percent size={16} color="var(--emerald)" />
                     <span>Fat</span>
                   </label>
-                  <span className="field-hint">Decimal</span>
+                  <span className="field-hint">Optional &bull; Decimal</span>
                 </div>
                 <div className="input-wrapper">
                   <input
@@ -293,11 +300,10 @@ export default function RecordEntryPage({
                     min="0.1"
                     max="20"
                     inputMode="decimal"
-                    placeholder="e.g. 4.6"
+                    placeholder="Optional (e.g. 4.6)"
                     className="input-control input-with-unit tabular-nums"
                     value={fat}
                     onChange={(e) => setFat(e.target.value)}
-                    required
                   />
                   <span className="input-unit">%</span>
                 </div>
@@ -341,7 +347,10 @@ export default function RecordEntryPage({
                 {monthSummary.monthLitres.toFixed(2)} L
               </span>
               <span className="kpi-sub">
-                {monthSummary.monthCount} entries &bull; Avg Fat {monthSummary.monthAvgFat.toFixed(2)}%
+                {monthSummary.monthCount} entries
+                {monthSummary.monthAvgFat !== null
+                  ? ` \u2022 Avg Fat ${monthSummary.monthAvgFat.toFixed(2)}%`
+                  : ''}
               </span>
             </div>
           </div>
@@ -384,9 +393,11 @@ export default function RecordEntryPage({
                         <span className="badge badge-blue tabular-nums">
                           {Number(item.litre).toFixed(2)} L
                         </span>
-                        <span className="badge badge-emerald tabular-nums">
-                          {Number(item.fat).toFixed(2)}% Fat
-                        </span>
+                        {item.fat !== null && item.fat !== undefined && (
+                          <span className="badge badge-emerald tabular-nums">
+                            {Number(item.fat).toFixed(2)}% Fat
+                          </span>
+                        )}
                       </div>
                     </div>
                   );
