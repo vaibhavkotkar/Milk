@@ -92,6 +92,7 @@ function CustomBarTooltip({ active, payload }) {
 
 export default function AnalyticsPage({
   records,
+  onUpdateShift,
   onDeleteRecord,
   onGoToEntry,
 }) {
@@ -102,6 +103,8 @@ export default function AnalyticsPage({
   const [sortField, setSortField] = useState('date');
   const [sortDir, setSortDir] = useState('desc');
   const [deletingId, setDeletingId] = useState(null);
+  const [updatingShiftId, setUpdatingShiftId] = useState(null);
+  const [tableError, setTableError] = useState('');
 
   function applyPreset(preset) {
     const now = new Date();
@@ -260,6 +263,72 @@ export default function AnalyticsPage({
       setSortField(field);
       setSortDir('desc');
     }
+  }
+
+  async function handleShiftSelect(id, nextShift) {
+    setTableError('');
+    setUpdatingShiftId(id);
+    try {
+      await onUpdateShift(id, nextShift);
+    } catch (err) {
+      setTableError(err.message || 'Could not update Delivery Shift.');
+    } finally {
+      setUpdatingShiftId(null);
+    }
+  }
+
+  function renderShiftCell(row) {
+    const busy = updatingShiftId === row.id;
+    if (row.shift === 'Morning') {
+      return (
+        <button
+          type="button"
+          className="badge badge-amber shift-badge-btn"
+          disabled={busy}
+          title="Click to switch to Evening"
+          onClick={() => handleShiftSelect(row.id, 'Evening')}
+        >
+          <Sun size={12} />
+          <span>{busy ? 'Saving...' : 'Morning'}</span>
+        </button>
+      );
+    }
+    if (row.shift === 'Evening') {
+      return (
+        <button
+          type="button"
+          className="badge badge-indigo shift-badge-btn"
+          disabled={busy}
+          title="Click to switch to Morning"
+          onClick={() => handleShiftSelect(row.id, 'Morning')}
+        >
+          <Moon size={12} />
+          <span>{busy ? 'Saving...' : 'Evening'}</span>
+        </button>
+      );
+    }
+    return (
+      <div className="inline-shift-picker">
+        <button
+          type="button"
+          className="mini-shift-btn morning"
+          disabled={busy}
+          onClick={() => handleShiftSelect(row.id, 'Morning')}
+        >
+          <Sun size={11} />
+          <span>Morning</span>
+        </button>
+        <button
+          type="button"
+          className="mini-shift-btn evening"
+          disabled={busy}
+          onClick={() => handleShiftSelect(row.id, 'Evening')}
+        >
+          <Moon size={11} />
+          <span>Evening</span>
+        </button>
+      </div>
+    );
   }
 
   async function handleDelete(id) {
@@ -515,6 +584,12 @@ export default function AnalyticsPage({
           </div>
         </div>
 
+        {tableError && (
+          <div className="alert alert-error" style={{ marginBottom: '1rem' }}>
+            <span>{tableError}</span>
+          </div>
+        )}
+
         <div className="table-wrap desktop-table-view">
           <table className="data-table">
             <thead>
@@ -584,21 +659,7 @@ export default function AnalyticsPage({
                       </td>
                       <td style={{ fontWeight: 600 }}>{formatted.date}</td>
                       <td style={{ color: 'var(--text-muted)' }}>{formatted.weekday}</td>
-                      <td>
-                        {row.shift === 'Morning' ? (
-                          <span className="badge badge-amber" style={{ gap: '0.3rem' }}>
-                            <Sun size={12} />
-                            <span>Morning</span>
-                          </span>
-                        ) : row.shift === 'Evening' ? (
-                          <span className="badge badge-indigo" style={{ gap: '0.3rem' }}>
-                            <Moon size={12} />
-                            <span>Evening</span>
-                          </span>
-                        ) : (
-                          <span style={{ color: 'var(--text-light)' }}>—</span>
-                        )}
-                      </td>
+                      <td>{renderShiftCell(row)}</td>
                       <td className="text-right tabular-nums" style={{ fontWeight: 700 }}>
                         {Number(row.litre).toFixed(2)} L
                       </td>
@@ -682,18 +743,8 @@ export default function AnalyticsPage({
                         <div className="recent-date">{formatted.date}</div>
                         <div className="recent-day">{formatted.weekday}</div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        {row.shift === 'Morning' ? (
-                          <span className="badge badge-amber" style={{ gap: '0.25rem' }}>
-                            <Sun size={12} />
-                            <span>Morning</span>
-                          </span>
-                        ) : row.shift === 'Evening' ? (
-                          <span className="badge badge-indigo" style={{ gap: '0.25rem' }}>
-                            <Moon size={12} />
-                            <span>Evening</span>
-                          </span>
-                        ) : null}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {renderShiftCell(row)}
                         <button
                           type="button"
                           className="btn-danger-ghost"

@@ -840,6 +840,54 @@ body {
   color: var(--badge-indigo-text);
 }
 
+.shift-badge-btn {
+  border: none;
+  font-family: inherit;
+  gap: 0.3rem;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.shift-badge-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  opacity: 0.9;
+}
+
+.inline-shift-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.mini-shift-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.24rem 0.55rem;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  transition: all 0.14s ease;
+}
+
+.mini-shift-btn.morning:hover:not(:disabled) {
+  background: var(--shift-morning-bg);
+  color: var(--shift-morning-text);
+  border-color: var(--shift-morning-border);
+}
+
+.mini-shift-btn.evening:hover:not(:disabled) {
+  background: var(--shift-evening-bg);
+  color: var(--shift-evening-text);
+  border-color: var(--shift-evening-border);
+}
+
 /* Morning / Evening Shift Tabs */
 .shift-tabs {
   display: grid;
