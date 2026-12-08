@@ -608,11 +608,30 @@ body {
   color: var(--text-main);
 }
 
+.table-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.btn-edit-ghost,
 .btn-danger-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
   background: transparent;
   color: var(--text-muted);
   padding: 0.4rem;
   border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.btn-edit-ghost:hover:not(:disabled) {
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .btn-danger-ghost:hover:not(:disabled) {
