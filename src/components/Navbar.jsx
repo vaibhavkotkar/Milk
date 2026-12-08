@@ -5,12 +5,10 @@ import {
   BarChart3,
   Sheet,
   RefreshCw,
-  ExternalLink,
   Sun,
   Moon,
   Contrast,
 } from 'lucide-react';
-import { DEFAULT_SPREADSHEET_URL } from '../services/gsheetService';
 
 export default function Navbar({
   activePage,
@@ -84,18 +82,6 @@ export default function Navbar({
               <span>Dark</span>
             </button>
           </div>
-
-          <a
-            href={DEFAULT_SPREADSHEET_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-secondary btn-sm"
-            style={{ textDecoration: 'none' }}
-            title="Open your Google Sheet"
-          >
-            <ExternalLink size={15} />
-            <span>Open Sheet</span>
-          </a>
 
           <button
             type="button"
